@@ -46,7 +46,7 @@ Use separate roles for:
 - a **scout** model or agent that performs each discovery dimension;
 - a **coordinator** that merges dimension results into the final brief.
 
-In Claude Code, spawn each scout as a separate agent using the Agent tool. Pass each scout a scoped prompt limited to its discovery dimension. The coordinator merges results into the factual context brief. Do not allow scouts to make recommendations or judgments — they gather facts only.
+In Claude Code, spawn each discovery dimension via the Agent tool on the built-in `Explore` agent when available, otherwise on the plugin's `flow:scout` agent — both are read-only. Launch independent dimensions together in a single message so they run concurrently. Pass each scout a scoped prompt limited to its discovery dimension. The coordinator merges results into the factual context brief. Do not allow scouts to make recommendations or judgments — they gather facts only.
 
 ### Model Selection
 
@@ -56,21 +56,22 @@ Resolve the active model for each role using this priority chain:
    - Copilot CLI: `.copilot/models.yaml`
    - Claude Code: `.claude/models.yaml`
 
-   These are plain YAML files (no markdown, no fenced blocks). Read the `implementer`, `reviewer`, and `scout` keys directly. If a key is absent, fall back to the baked-in default for that role — do not re-prompt for a key that is missing.
+   These are plain YAML files (no markdown, no fenced blocks). Read the `scout` key directly. If the key is absent, fall back to the baked-in default for that role — do not re-prompt for a key that is missing.
 
 2. **Session cache** — if models were already confirmed earlier in this session, reuse them without asking again.
-3. **Baked-in defaults** — if neither config file nor session cache exists, use the defaults below silently without prompting. Create project model config only when the developer wants persistent overrides.
+3. **Baked-in defaults** — if neither config file nor session cache exists, use the tier defaults below silently without prompting. Create project model config only when the developer wants persistent overrides.
 
-#### Default models
+#### Default model tiers
 
-| Runtime       | Role        | Default model       |
-|---------------|-------------|---------------------|
-| Copilot CLI   | Implementer | `claude-opus-4.7`   |
-| Copilot CLI   | Reviewer    | `gpt-5.4`           |
-| Copilot CLI   | Scout       | `claude-haiku-4.5`  |
-| Claude Code   | Implementer | `claude-opus-4.7`   |
-| Claude Code   | Reviewer    | `claude-opus-4.7`   |
-| Claude Code   | Scout       | `claude-haiku-4.5`  |
+Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`); an exact model name in `models.yaml` acts as a project-level pin.
+
+| Role  | Claude Code                          | Copilot CLI         | Effort |
+|-------|--------------------------------------|---------------------|--------|
+| Scout | built-in `Explore` agent, or `haiku` | latest Claude Haiku | low    |
+
+The coordinator is the active session — its model is whatever the session is running and is not configurable by this skill.
+
+See `docs/model-selection.md` in this plugin for the full role matrix and per-role effort guidance, and `docs/models-config-template.md` for ready-to-copy config templates.
 
 ## Workflow
 

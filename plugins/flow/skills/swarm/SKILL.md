@@ -56,6 +56,8 @@ Use separate roles for:
 
 The coordinator shares the SWARM.md factual brief with all agents. The coordinator does **not** share one agent's conclusions or assessments with another agent before synthesis; only factual context (file lists, task boundaries, validation commands, known dependencies) flows between roles.
 
+In Claude Code, run the scout on the built-in `Explore` agent (or the plugin's `flow:scout`), domain agents via the Agent tool at the domain tier from the table below, the synthesizer on the plugin's `flow:synthesizer` agent, and the reviewer on the plugin's `flow:reviewer` agent (read-only tools). In Copilot CLI, spawn generic per-role agents with the models from the table below.
+
 ### Token Budget by Mode
 
 | Mode       | Relative cost | When to use |
@@ -74,40 +76,28 @@ Resolve the active model for each role using this priority chain:
    - Copilot CLI: `.copilot/models.yaml`
    - Claude Code: `.claude/models.yaml`
 
-   Read the `coordinator`, `scout`, `domain`, `synthesizer`, and `reviewer` keys directly. Absent keys fall back to baked-in defaults.
+   Read the `scout`, `domain`, `synthesizer`, and `reviewer` keys directly. Absent keys fall back to baked-in defaults.
 
 2. **Session cache** — if models were confirmed earlier in this session, reuse
    them without asking again.
 3. **Baked-in defaults** — if neither config file nor session cache exists, use
-   the defaults below silently without prompting. Create project model config
+   the tier defaults below silently without prompting. Create project model config
    only when the developer wants persistent overrides.
 
-#### Config file format
+#### Default model tiers
 
-```yaml
-coordinator: <model-name>
-scout: <model-name>
-domain: <model-name>
-synthesizer: <model-name>
-reviewer: <model-name>
-```
+Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`); an exact model name in `models.yaml` acts as a project-level pin.
 
-#### Default models
+| Role        | Claude Code                          | Copilot CLI                      | Effort |
+|-------------|--------------------------------------|----------------------------------|--------|
+| Scout       | built-in `Explore` agent, or `haiku` | latest Claude Haiku              | low    |
+| Domain      | `sonnet` (latest Sonnet)             | latest Claude Sonnet             | high   |
+| Synthesizer | `opus` (latest Opus)                 | latest Claude Opus               | high   |
+| Reviewer    | `opus` (latest Opus)                 | latest GPT or latest Claude Opus | high   |
 
-| Runtime     | Role         | Default model      |
-|-------------|--------------|-------------------|
-| Copilot CLI | Coordinator  | `claude-sonnet-4.6` |
-| Copilot CLI | Scout        | `claude-haiku-4.5`  |
-| Copilot CLI | Domain       | `claude-opus-4.7`   |
-| Copilot CLI | Synthesizer  | `claude-opus-4.7`   |
-| Copilot CLI | Reviewer     | `gpt-5.4`           |
-| Claude Code | Coordinator  | `claude-sonnet-4.6` |
-| Claude Code | Scout        | `claude-haiku-4.5`  |
-| Claude Code | Domain       | `claude-opus-4.7`   |
-| Claude Code | Synthesizer  | `claude-opus-4.7`   |
-| Claude Code | Reviewer     | `claude-opus-4.7`   |
+The coordinator is the active session — its model is whatever the session is running and is not configurable here (there is no `coordinator` key).
 
-Use the cheapest capable model for scout and coordinator (navigation/routing). Reserve the most capable model for domain agents working on architecture or security tasks, and for the synthesizer integrating their outputs.
+Use the cheapest capable tier for the scout (navigation/routing). Raise domain agents working on architecture- or security-shaped sub-problems to `opus`, and keep the most capable tier for the synthesizer integrating their outputs. For unusually complex decomposition or synthesis, the premium tier (`fable`) may be offered as an explicit opt-in — see `docs/model-selection.md` in this plugin for the policy, full role matrix, and per-role effort guidance.
 
 ## SWARM.md: The Shared Knowledge Base
 
@@ -248,6 +238,8 @@ If a domain agent stalls before completing:
 
 Do not re-spawn a failed domain agent with the same or only slightly narrower scope by default. Continue in place first, and escalate if the current agent still cannot progress.
 
+In Claude Code, domain agents run to completion and return; the coordinator cannot query a running agent mid-turn. Treat an agent that has not returned as still working, and request status or continuation only after it returns (or via background-task output where the runtime exposes it).
+
 ### 6. Run convergence checks
 
 After all domain agents complete or stop:
@@ -294,11 +286,13 @@ The synthesizer must produce:
 
 Send only the synthesized result to the reviewer. The reviewer must not see domain agent intermediate outputs or the SWARM.md convergence log — only the final synthesis and the original goal statement.
 
-Ask the reviewer for only substantive issues:
+Ask the reviewer for **full coverage, not self-filtered severity**: every issue found, each tagged with severity and confidence — the reviewer must not decide what is "worth reporting". Focus areas:
 - correctness bugs;
 - missing coverage;
 - interface gaps;
 - scope violations.
+
+The coordinator triages the findings: substantive issues go to the resend loop below; style-only nits and low-confidence noise are dropped at triage.
 
 ### 9. Revise if needed
 

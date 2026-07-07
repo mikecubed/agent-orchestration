@@ -9,6 +9,8 @@ Use this skill to create, validate, and clean up git worktrees on behalf of `/fl
 
 This skill owns worktree lifecycle only — creation, precondition checks, conflict detection, and cleanup. It does not own implementation logic, review, or merge decisions. Those responsibilities belong to the calling workflow. It must not modify the caller's current working tree.
 
+In Claude Code, a per-track alternative is the Agent tool's `isolation: "worktree"` option, which provisions a temporary worktree for the spawned agent and auto-cleans it when the agent makes no changes. Use this skill when the calling workflow needs explicit, durable worktree lifecycle control — named external paths, precondition checks, and deliberate cleanup; use Agent-tool isolation when a disposable per-agent surface is enough.
+
 Persistent team, squad, or fleet-style long-lived orchestration is out of scope for this skill. Use a separate orchestration layer if persistent coordination is needed.
 
 ## When to Use It

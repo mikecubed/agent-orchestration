@@ -41,7 +41,7 @@ Use separate roles for:
 - an **implementer** that makes accepted fixes;
 - a **reviewer** that inspects each fix and the final integrated result.
 
-In Claude Code, spawn each role as a separate agent using the Agent tool. Pass the implementer the exact fix scope and constraints. Pass the reviewer the resulting diff and the review criteria.
+In Claude Code, spawn each role via the Agent tool using the plugin's role agents: `flow:implementer` for fixes and `flow:reviewer` for review (read-only tools — the separation is structural). Pass the implementer the exact fix scope and constraints. Pass the reviewer the resulting diff and the review criteria. In Copilot CLI, spawn generic per-role agents with the same packets and the models from the table below.
 
 Both roles may receive the discovery brief (see Workflow Step 1) as factual context — file lists, task boundaries, validation commands, and comparison baseline. Do not pass one role's conclusions or assessments to the other; the reviewer must form an independent judgment from the diff.
 
@@ -71,30 +71,19 @@ Resolve the active model for each role using this priority chain:
    These are plain YAML files (no markdown, no fenced blocks). Read the `implementer`, `reviewer`, and `scout` keys directly. If a key is absent, fall back to the baked-in default for that role — do not re-prompt for a key that is missing.
 
 2. **Session cache** — if models were already confirmed earlier in this session, reuse them without asking again.
-3. **Baked-in defaults** — if neither config file nor session cache exists, use the defaults below silently without prompting. Create project model config only when the developer wants persistent overrides.
+3. **Baked-in defaults** — if neither config file nor session cache exists, use the tier defaults below silently without prompting. Create project model config only when the developer wants persistent overrides.
 
-#### Config file format
+#### Default model tiers
 
-The config files are plain YAML (not markdown). Create the file for the active runtime and set only the keys you want to override — absent keys fall back to the baked-in defaults. The keys for this skill are:
+Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`); an exact model name in `models.yaml` acts as a project-level pin.
 
-```yaml
-implementer: <model-name>
-reviewer: <model-name>
-scout: <model-name>
-```
+| Role        | Claude Code                          | Copilot CLI                      | Effort |
+|-------------|--------------------------------------|----------------------------------|--------|
+| Implementer | `sonnet` (latest Sonnet)             | latest Claude Sonnet             | high   |
+| Reviewer    | `opus` (latest Opus)                 | latest GPT or latest Claude Opus | high   |
+| Scout       | built-in `Explore` agent, or `haiku` | latest Claude Haiku              | low    |
 
-See `docs/models-config-template.md` in this plugin for ready-to-copy templates for both runtimes.
-
-#### Default models
-
-| Runtime       | Role        | Default model       |
-|---------------|-------------|---------------------|
-| Copilot CLI   | Implementer | `claude-opus-4.7`   |
-| Copilot CLI   | Reviewer    | `gpt-5.4`           |
-| Copilot CLI   | Scout       | `claude-haiku-4.5`  |
-| Claude Code   | Implementer | `claude-opus-4.7`   |
-| Claude Code   | Reviewer    | `claude-opus-4.7`   |
-| Claude Code   | Scout       | `claude-haiku-4.5`  |
+See `docs/model-selection.md` in this plugin for the full role matrix, per-role effort guidance, and the premium-tier (Fable) opt-in policy, and `docs/models-config-template.md` for ready-to-copy config templates.
 
 ## Core Rules
 
@@ -381,12 +370,16 @@ For every accepted fix:
 After each fix:
 
 1. have a separate reviewer inspect the resulting diff;
-2. ask for only substantive issues:
+2. ask the reviewer for **full coverage, not self-filtered severity**: report
+   every issue found, each tagged with severity and confidence — the reviewer
+   must not decide what is "worth reporting". Focus areas:
    - correctness regressions;
    - missing edge-case coverage;
    - contract drift;
    - security concerns;
-   - material design regressions.
+   - material design regressions;
+3. triage the findings as coordinator: substantive issues enter the resend
+   loop below; style-only nits and low-confidence noise are dropped at triage.
 
 #### Bounded fix-review resend loop
 

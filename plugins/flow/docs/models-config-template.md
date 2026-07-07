@@ -1,74 +1,113 @@
 # Model Preferences — Config Templates
 
 The `flow` plugin looks for a **plain YAML file** (not markdown)
-under your project root to override the default models used for each role.
+under your project root to override the default model tiers used for each
+role. The full role matrix, tier policy, and effort guidance live in
+`docs/model-selection.md`.
 
 Create the file for your runtime (or both). The directories (`.copilot/` and
 `.claude/`) may need to be created first if they do not already exist. Set only
-the keys you want to override — any absent key falls back to the baked-in default
-for that role without prompting.
+the keys you want to override — any absent key falls back to the baked-in
+default tier for that role without prompting.
 
 These files are optional. If no project model config exists, the workflows use
 their baked-in defaults silently rather than prompting on first use. Create a
 config file only when you want persistent overrides for the project.
 
-Update these files whenever you want to switch to a newer model release.
+**Defaults are tiers, not versions.** The baked-in defaults always resolve to
+the latest model of each tier in the active runtime, so an absent key never
+goes stale. Put a value in this file for one of two reasons:
 
----
-
-## Copilot CLI
-
-Create `.copilot/models.yaml` with:
-
-```yaml
-# flow model overrides — Copilot CLI
-# plan
-planner: claude-opus-4.7
-reviewer: gpt-5.4
-
-# parallel-impl and pr-resolve
-implementer: claude-opus-4.7
-
-# pr-ready
-structured-check: gpt-5.4
-final-reviewer: gpt-5.4
-
-# bounded discovery/triage (all skills)
-scout: claude-haiku-4.5
-```
+1. **Change a role's tier** — e.g., raise the implementer from Sonnet to Opus.
+2. **Pin an exact model version** — e.g., hold a reviewer on a specific
+   release while you validate a new one. Pinned entries are the only place
+   version-specific model names should appear; review them when new models
+   ship.
 
 ---
 
 ## Claude Code
 
+Claude Code's Agent tool accepts **tier aliases**, not full model IDs. Valid
+values here are `haiku`, `sonnet`, `opus`, and `fable`.
+
 Create `.claude/models.yaml` with:
 
 ```yaml
 # flow model overrides — Claude Code
-# plan
-planner: claude-opus-4.7
-reviewer: claude-opus-4.7
+# Values are Agent-tool tier aliases: haiku | sonnet | opus | fable
 
-# parallel-impl and pr-resolve
-implementer: claude-opus-4.7
+# plan (planner also covers the brainstorm ideator)
+planner: opus
+reviewer: opus
+
+# parallel-impl, pr-resolve, debug, incident-rca, e2e-tests
+implementer: sonnet
 
 # pr-ready
-structured-check: claude-opus-4.7
-final-reviewer: claude-opus-4.7
+structured-check: opus
+final-reviewer: opus
+
+# swarm
+domain: sonnet
+synthesizer: opus
 
 # bounded discovery/triage (all skills)
-scout: claude-haiku-4.5
+scout: haiku
+```
+
+Setting `planner: fable` (or `synthesizer: fable`) is the standing opt-in for
+the premium tier on complex planning work — see the opt-in policy in
+`docs/model-selection.md`.
+
+---
+
+## Copilot CLI
+
+Copilot CLI selects models by the names in its model picker. Use the newest
+release of the tier you want for each role, and update pinned names when new
+tier releases ship.
+
+Create `.copilot/models.yaml` with:
+
+```yaml
+# flow model overrides — Copilot CLI
+# Use the newest model of each tier available in your model picker;
+# the names below are examples of tier choices, not required versions.
+
+# plan (planner also covers the brainstorm ideator)
+planner: <latest Claude Opus>
+reviewer: <latest GPT>
+
+# parallel-impl, pr-resolve, debug, incident-rca, e2e-tests
+implementer: <latest Claude Sonnet>
+
+# pr-ready
+structured-check: <latest GPT>
+final-reviewer: <latest GPT>
+
+# swarm
+domain: <latest Claude Sonnet>
+synthesizer: <latest Claude Opus>
+
+# bounded discovery/triage (all skills)
+scout: <latest Claude Haiku>
 ```
 
 ---
 
 ## Key reference
 
-| Key               | Used by skill(s)                                                                                      | Role                                                  |
-|-------------------|--------------------------------------------------------------------------------------------------------|-------------------------------------------------------|
-| `planner`         | plan                                                                                 | Produces and revises planning artifacts               |
-| `implementer`     | parallel-impl, pr-resolve                                               | Makes code changes                                    |
-| `reviewer`        | plan, parallel-impl, pr-resolve                       | Reviews plans or diffs                                |
-| `structured-check`| pr-ready                                                                                | Runs structured code checks                           |
-| `final-reviewer`  | pr-ready                                                                                | Whole-diff final review                               |
-| `scout`           | plan, parallel-impl, pr-resolve, pr-ready | Runs bounded discovery/triage before expensive delegation |
+| Key                | Used by skill(s)                                                                                              | Role                                                      | Default tier |
+|--------------------|---------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|--------------|
+| `planner`          | plan, brainstorm (ideator)                                                                                     | Produces and revises planning or ideation artifacts        | Opus         |
+| `implementer`      | parallel-impl, pr-resolve, debug (investigator), incident-rca, e2e-tests                                       | Makes code changes                                         | Sonnet       |
+| `reviewer`         | plan, brainstorm, parallel-impl, pr-resolve, debug, incident-rca, e2e-tests, arch-review, swarm                | Reviews plans, diffs, or synthesized results               | Opus         |
+| `structured-check` | pr-ready                                                                                                       | Runs structured code checks                                | Opus         |
+| `final-reviewer`   | pr-ready                                                                                                       | Whole-diff final review                                    | Opus         |
+| `scout`            | plan, brainstorm, parallel-impl, pr-resolve, pr-ready, map-codebase, debug, swarm, e2e-tests, incident-rca, arch-review | Bounded discovery/triage before expensive delegation | Haiku        |
+| `domain`           | swarm                                                                                                          | Domain agents owning bounded sub-problems                  | Sonnet       |
+| `synthesizer`      | swarm                                                                                                          | Integrates domain agent outputs                            | Opus         |
+
+There is no `coordinator` key — the coordinator is the active session, whose
+model a skill cannot set.

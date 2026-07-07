@@ -6,6 +6,63 @@ The format is based on Keep a Changelog and the project follows Semantic Version
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-07-07
+
+### Added (flow 3.1.0)
+
+- **Role agents for Claude Code delegation**: new `agents/scout.md`,
+  `agents/implementer.md`, `agents/reviewer.md`, and `agents/synthesizer.md`
+  with per-role model tiers, reasoning effort, and tool policies. The scout
+  and reviewer are read-only, making implementation/review separation
+  structural rather than prompt-level.
+- **Canonical model-selection doc**: `docs/model-selection.md` centralizes the
+  role/tier matrix, the latest-tier (no pinned versions) policy, per-role
+  effort guidance, the premium-tier (Fable) opt-in policy, and the complete
+  `models.yaml` key registry.
+- **Blocker verification in pr-ready**: blocker findings are adversarially
+  verified (refute-style, read-only) before the readiness verdict; the
+  readiness report records `Blocker verification: run | skipped`.
+
+### Changed (flow 3.1.0)
+
+- **Tier-alias model defaults**: skill Model Selection sections default to
+  latest model tiers instead of pinned versions — implementer on Sonnet,
+  planner/reviewer/synthesizer on Opus, scout on Haiku (preferring Claude
+  Code's built-in `Explore` agent). Claude Code rows use Agent-tool aliases
+  (`haiku`/`sonnet`/`opus`); `models.yaml` remains the per-project pinning
+  escape hatch. The premium tier (Fable) is opt-in only, aimed at complex
+  planning and synthesis.
+- **Coverage-first review prompts**: reviewers in plan, parallel-impl,
+  pr-resolve, pr-ready, and swarm now report every finding with severity and
+  confidence instead of self-filtering to "only substantive issues";
+  filtering moved to the coordinator triage step. Current-generation models
+  follow severity filters literally and silently drop real findings.
+- **Runtime-fit monitoring**: parallel-impl and swarm document how progress
+  monitoring and continuation nudges work per runtime — in Claude Code,
+  agents run to completion and return, so nudges are between-turn only and
+  an unreturned agent is treated as working. Hard rescue invariants are
+  unchanged.
+- **Read-only fan-out exemption**: `max-parallel-tracks` explicitly caps
+  write-bearing implementer agents only; scouts, reviewers, and discovery
+  dimensions run concurrently without consuming slots.
+- **Version sync**: umbrella and flow metadata bumped from `3.0.1` to
+  `3.1.0` across package manifests, marketplace metadata, plugin manifests,
+  and lockfile.
+
+### Fixed (flow 3.1.0)
+
+- **Invalid model IDs**: removed dotted model names (e.g. `claude-opus-4.7`)
+  that are neither valid API model IDs nor valid Claude Code Agent-tool
+  values.
+- **Model-table drift**: map-codebase no longer lists implementer/reviewer
+  roles it does not have; arch-review reads only its real keys; brainstorm's
+  ideator resolves via the `planner` key; swarm no longer implies the
+  coordinator's model is configurable; the `models.yaml` key reference now
+  covers all consumers including swarm's `domain`/`synthesizer`.
+- **Regression coverage**: flow layout tests now assert role-agent
+  frontmatter and contracts, tier-based defaults with no pinned versions, and
+  packaging of the new agents and docs.
+
 ## [3.0.1] - 2026-05-04
 
 ### Fixed (flow 3.0.1)
