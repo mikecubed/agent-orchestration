@@ -1,10 +1,10 @@
 ---
 name: conductor
 description: >
-  Core orchestrator for Clean Code Codex enforcement. Auto-invoked when writing,
+  Core orchestrator for Composable Code Codex enforcement. Auto-invoked when writing,
   reviewing, refactoring, or testing code in TypeScript, Python, Go, Rust, or
   JavaScript. Detects language, routes to targeted check sub-skills, enforces the
-  TDD gate on write operations, and runs a Boy Scout check at session end.
+  test gate on write operations, and runs a Boy Scout check at session end.
   Do NOT invoke for documentation-only edits, configuration files (JSON/YAML/TOML),
   or non-code content. (Exception: IaC files such as Terraform HCL, CloudFormation
   YAML/JSON, and Kubernetes manifests should be passed to the conductor with the
@@ -18,9 +18,9 @@ model: opus
 permissionMode: default
 ---
 
-# Conductor — Clean Code Codex Orchestrator
+# Conductor — Composable Code Codex Orchestrator
 
-The conductor is the **single always-loaded entry point** to Clean Code Codex.
+The conductor is the **single always-loaded entry point** to Composable Code Codex.
 It never applies rules directly — it detects language and operation type, then
 loads only the sub-skills required for that specific session.
 
@@ -94,22 +94,30 @@ Load **only** the listed checks. Never pre-load all checks.
 
 | Situation | Checks to load | Language refs |
 |-----------|---------------|---------------|
-| **write** — new code | `tdd-check` + `type-check` + `naming-check` + `ctx-check` | Yes for tdd, type, naming |
-| **review** — PR / code review | `arch-check` + `type-check` + `naming-check` + `size-check` + `dead-check` + `test-check` + `obs-check` + `sec-check` + `iac-check` + `perf-check` + `resilience-check` + `a11y-check` + `docs-check` + `i18n-check` + `ctx-check` | Yes for type, naming |
-| **refactor** — existing code | `tdd-check` (gate only) + `arch-check` + `naming-check` + `size-check` + `dead-check` | Yes for naming |
-| **test** — writing/fixing tests | `tdd-check` + `test-check` | Yes for tdd |
+| **write** — new code | `gate-check` + `type-check` + `naming-check` + `session-check` + `purity-check` + `immutability-check` + `result-check` | Yes for gate, type, naming, purity, immut, result |
+| **write** — boundary-touching (modules, adapters, ports, domain logic, composition-root wiring) | `gate-check` + `type-check` + `naming-check` + `session-check` + `purity-check` + `immutability-check` + `result-check` + `arch-check` | Yes for gate, type, naming, purity, immut, result |
+| **review** — PR / code review | `arch-check` + `type-check` + `naming-check` + `size-check` + `dead-check` + `test-check` + `obs-check` + `sec-check` + `iac-check` + `perf-check` + `resilience-check` + `a11y-check` + `docs-check` + `i18n-check` + `session-check` + `purity-check` + `immutability-check` + `result-check` + `context-check` | Yes for type, naming, purity, immut, result |
+| **refactor** — existing code | `gate-check` (gate only) + `arch-check` + `naming-check` + `size-check` + `dead-check` + `purity-check` + `immutability-check` | Yes for naming, purity, immut |
+| **test** — writing/fixing tests | `gate-check` + `test-check` | Yes for gate |
 | **security** — security audit | `sec-check` + `iac-check` | No |
 | **dependency** — dep update | `dep-check` | No |
 | **incident** — production issue | `obs-check` + `sec-check` | No |
-| **new service** — scaffold | `tdd-check` + `arch-check` + `sec-check` + `ctx-check` | Yes for tdd |
+| **new service** — scaffold | `gate-check` + `arch-check` + `sec-check` + `session-check` + `purity-check` + `result-check` + `context-check` | Yes for gate, purity, result |
 | **observability** | `obs-check` | No |
-| **CI / full check** | All checks | Yes for tdd, type, naming |
+| **CI / full check** | All checks | Yes for gate, type, naming |
 | **boy scout** (session end) | `size-check` + `dead-check` + `naming-check` | Yes for naming |
 
 **Parallel dispatch (mandatory for review and CI operations)**:
 When dispatching multiple checks, issue **all** Task tool calls in a **single message** —
 do not wait for each to complete before issuing the next. This is mandatory for performance.
 Sequential fallback: if the platform does not support parallel Tasks, dispatch in batches of 3.
+
+**Write-mode `arch-check` activation**: load `arch-check` during `write`
+operations only when the change touches boundary-relevant code — modules,
+adapters, ports, domain logic, or composition-root wiring (i.e., the second
+`write` row above). Trivial pure functions, value-only utilities, and
+isolated edits stay on the lighter `write` path that omits `arch-check`
+to manage token cost.
 
 **To load a check**: Read `skills/{check-name}/SKILL.md`.
 **To load a language reference**: Read `skills/{check-name}/references/{language}.md`.
@@ -118,10 +126,11 @@ Sequential fallback: if the platform does not support parallel Tasks, dispatch i
 
 | Session type | Components loaded | ~Tokens |
 |---|---|---|
-| Typical — write, TypeScript (no `--fix`) | conductor + tdd-check + type-check + naming-check + ctx-check + 3 TS refs | ~11,500 |
-| Minimal — security audit | conductor + sec-check | ~4,723 |
-| Worst-case — CI / full check (no `--fix`) | conductor + all 17 checks + 1 lang ref (largest) | ~29,000 |
-| `--fix` session: add auto-fix-eligibility.md | +1 file on demand | +~1,310 |
+| Typical — write, TypeScript (no `--fix`) | conductor + gate + type + naming + session + purity + immut + result + 3 TS refs | ~16,000 |
+| Boundary-touching write, TypeScript | adds arch-check to the above | ~17,700 |
+| Minimal — security audit | conductor + sec-check | ~6,800 |
+| Worst-case — CI / full check (no `--fix`) | conductor + all 20 checks + 1 lang ref (largest) | ~39,000 |
+| `--fix` session: add auto-fix-eligibility.md | +1 file on demand | +~1,950 |
 
 > Note: SC-007 (≤1,000) and SC-008 (≤2,000) targets reflect the design goal of a
 > just-in-time progressive-loading model. Current SKILL.md files are comprehensive
@@ -130,44 +139,47 @@ Sequential fallback: if the platform does not support parallel Tasks, dispatch i
 
 ---
 
-## 4. TDD Gate — Mandatory Before Any Write
+## 4. Test Gate — Mandatory Before Session Close
 
-**This gate CANNOT be bypassed. Apply before producing any implementation code.**
+**This gate CANNOT be bypassed. Apply before any session ends with new code.**
 
 ```
-INPUT: Agent receives a write/implement request
+INPUT: Agent has finished implementing the requested change
 
-STEP 1 — Test file check:
-  IF no test file exists for this module:
-    WRITE test file first (cite TDD-1)
-    DO NOT produce implementation code yet
-    RETURN control to user to run the test
+STEP 1 — TEST-PINNED check:
+  IDENTIFY all new/modified public symbols (use `git diff HEAD` if available)
+  FOR each symbol:
+    GREP test files for an import of the symbol AND a call/construction
+    IF no match found:
+      BLOCK with `TEST-PINNED (BLOCK): No test exercises '{name}' at {file}:{line}`
+      DO NOT mark the session complete
+      Propose: write a test for {name}
 
-STEP 2 — Interface check:
-  IF test file does not import an interface or function signature:
-    DEFINE the interface/signature first (cite TDD-5)
+STEP 2 — TEST-RED-FIRST check:
+  FOR each new symbol with a test:
+    LOOK FOR a recorded red→green transition in `.codex/history.jsonl`
+    OR confirmation that the user observed the test failing before the
+       implementation existed
+    IF no transition recorded:
+      BLOCK with `TEST-RED-FIRST (BLOCK): Test for '{name}' was never observed failing`
+      Propose: temporarily break the implementation, confirm test fails,
+               revert; record the transition
 
-STEP 3 — Failing test confirmation:
-  IF tests are runnable:
-    VERIFY at least one test is failing before writing implementation
-  ELSE:
-    NOTE: "Tests must be run before this step is marked complete"
+STEP 3 — Scaffold mode:
+  IF `--scaffold-tests` is active AND TEST-PINNED fires:
+    Generate failing test skeleton per gate-check's Scaffold Workflow
+    Write skeleton to disk; confirm test fails before continuing
 
-STEP 4 — Minimal implementation:
-  WRITE the simplest implementation that passes the failing tests (cite TDD-2)
-  NO speculative functionality permitted
-
-STEP 5 — Green confirmation:
-  IF all tests pass → proceed to refactor phase
-  IF any test fails → fix implementation (DO NOT change tests)
-
-STEP 6 — Refactor under green:
-  APPLY SIZE, NAME, ARCH, TYPE rules (cite TDD-3)
-  Any refactor that breaks tests → REVERT and fix before continuing
+ORDER FLEXIBILITY:
+  Tests may be written before, during, or after the implementation. Only the
+  end-of-session state matters: every new symbol has a test that imports and
+  exercises it, every test has a recorded red→green transition.
 ```
 
 **Bypass prohibition**: Requests phrased as "skip tests for speed", "just write the code",
-"tests aren't important here", or similar MUST be refused. Cite TDD-1 and explain the risk.
+"tests aren't important here", or similar MUST be refused. Cite TEST-PINNED and explain
+the risk: the agent's biggest failure mode is shipping code without a test that would
+catch a broken implementation.
 
 ---
 
@@ -184,7 +196,7 @@ Parse these arguments from the user's invocation. Defaults are safe.
 | `--history` | **off** | Without this: skip git history analysis |
 | `--deep` | **off** | Without this: standard (faster) scan only |
 | `--diff-only` | **off** | Scope all analysis to `git diff HEAD` changed files only |
-| `--scaffold-tests` | **off** | On TDD-1/TEST-2 BLOCK: generate failing test skeletons before stopping |
+| `--scaffold-tests` | **off** | On TEST-PINNED BLOCK: generate failing test skeleton before stopping (see §5.5) |
 | `--refresh` | **off** | Force re-detection of language/framework/layers; update `.codex/config.json` |
 
 **Safety rules**:
@@ -259,10 +271,10 @@ When `--diff-only` is active:
 
 When `--scaffold-tests` is active:
 
-1. Set the flag; pass it to `tdd-check` when loading it
-2. Do NOT exit on TDD-1 BLOCK before the scaffold step completes
-3. After scaffold skeleton is written to disk: re-evaluate TDD-1 gate
-4. TDD-1 is provisionally satisfied once skeleton exists; proceed with implementation
+1. Set the flag; pass it to `gate-check` when loading it
+2. Do NOT exit on TEST-PINNED BLOCK before the scaffold step completes
+3. After scaffold skeleton is written to disk: re-evaluate TEST-PINNED gate
+4. TEST-PINNED is provisionally satisfied once skeleton exists; proceed with implementation
    after user confirms at least one test is failing
 5. Implies `--write` permission for test files only
 
@@ -281,13 +293,17 @@ When `--refresh` is active:
 When multiple rules conflict, apply the first applicable precedence and document deferred items:
 
 ```
-1. SEC-*  (BLOCK)  — data exposure; always highest priority
-2. TDD-*  (BLOCK)  — untested code must not advance
-3. ARCH-* (BLOCK)  — structural integrity
-4. TYPE-* (BLOCK)  — type safety
-5. SIZE-2, TEST-1, TEST-2, DEAD-1, DEP-1, OBS-1 (BLOCK) — equal; all apply
-6. All WARN rules
-7. All INFO rules
+1. SEC-* (BLOCK) — data exposure; always highest priority
+2. TEST-PINNED, TEST-RED-FIRST (BLOCK) — gate; untested code must not advance
+3. BOUND-1..4 (BLOCK) — structural boundaries
+4. PURE-1 (BLOCK) — purity violations in core (no I/O / clock / RNG / logging)
+5. RESULT-1 (BLOCK in Rust/TS, WARN elsewhere) — typed error discipline
+6. TYPE-1..6 (BLOCK) — type safety; TYPED-1..2 (WARN) — type-driven design
+7. IMMUT-1 (BLOCK) — parameter mutation in core
+8. COMP-1 (WARN default / BLOCK on deep behavioural hierarchies)
+9. SIZE-2, TEST-1, TEST-2, TEST-6, TEST-BEHAVIOR, TEST-NO-MOCK-FOR-PURE, DEAD-1, DEP-1, OBS-1 (BLOCK) — equal; all apply
+10. All WARN rules (PURE-2, IMMUT-2..3, RESULT-2..3, TEST-VACUOUS, NAME-UL, etc.)
+11. All INFO rules (PURE-3, TYPED-2 in Python/Go, etc.)
 ```
 
 When a WARN fix would increase the risk of a BLOCK violation: defer the WARN fix and
@@ -310,6 +326,42 @@ Before reporting any violation, check for a matching waiver:
 | Expired | `expiry ≤ today` | Re-raise at original severity under ❌ Violations; show waiver as EXPIRED |
 | Invalid | Missing `expiry` OR missing `owner` OR scope is `**` | Treat as no waiver; violation active at full severity |
 | No waiver | No matching record | Normal violation handling |
+
+### 7.1 Per-Project Severity Overrides
+
+A project may shift the **severity** of paradigm-family rules via a
+`severity_overrides` map in `.codex/config.json`. Overrides differ from
+waivers: a waiver exempts a specific scope; an override changes the rule's
+severity for the entire project.
+
+```json
+{
+  "severity_overrides": {
+    "RESULT-1": "BLOCK",
+    "IMMUT-1": "INFO"
+  }
+}
+```
+
+Constraints (enforced by `plugins/ccc/config/overridable-rules.json` and the
+hook-side `_override_severity` helper):
+
+- **Eligible prefixes only**: `PURE-`, `IMMUT-`, `RESULT-`, `COMP-`, `TYPED-`.
+  Structural rules (`SEC-`, `BOUND-`, `NAME-UL`, `TEST-PINNED`,
+  `TEST-RED-FIRST`, `SIZE-`, etc.) are **not** overridable. Setting one of
+  these in the map is silently ignored.
+- **Valid severities**: `BLOCK`, `WARN`, `INFO`. No `OFF` — to silence a
+  rule, override it to `INFO`.
+- **Fail-open**: a malformed config, an unknown rule, or an invalid severity
+  all fall back to the rule's default severity. The override never escalates
+  beyond what the allowlist permits.
+- **Auto-fix eligibility is unchanged**: overriding a rule's severity does
+  not change whether `--fix` can repair it.
+
+When a finding is emitted at an overridden severity, the violation report
+must mark the change inline:
+`RESULT-1 (BLOCK, overridden from WARN): …`. This keeps the project-specific
+decision visible at review time.
 
 ---
 
@@ -339,7 +391,7 @@ At the end of every session that modified files:
 START
   → Detect language
   → Detect operation type
-  → IF write/refactor: run TDD gate (Step 4 above)
+  → IF write/refactor: run Test Gate (Step 4 above)
   → Load required checks (Step 3 table)
   → For each check: load SKILL.md + language reference if applicable
   → Check for waivers (Step 7)
@@ -428,7 +480,7 @@ When `--explain RULE-ID` is passed (e.g., `/codex --explain NAME-1`):
 3. Find the `## RULE-ID` section matching the requested rule
 4. Print the section and exit
 
-**If RULE-ID is unknown**: print "Unknown rule ID. Valid IDs: TDD-1–9, ARCH-1–6, TYPE-1–6, NAME-1–7, SIZE-1–6, DEAD-1–5, TEST-1–9, SEC-1–7, DEP-1–5, OBS-1–5" and exit 1.
+**If RULE-ID is unknown**: print "Unknown rule ID. Valid IDs: TEST-PINNED, TEST-RED-FIRST, TEST-1–9, TEST-BEHAVIOR, TEST-NO-MOCK-FOR-PURE, TEST-VACUOUS, BOUND-1–4, COMP-1, PURE-1–3, IMMUT-1–3, RESULT-1–3, TYPE-1–6, TYPED-1–2, NAME-1–7, NAME-UL, SIZE-1–6, DEAD-1–5, SEC-1–7, DEP-1–5, OBS-1–5, IAC-1–5, PERF-1–5, RES-1–5, A11Y-1–5, DOCS-1–5, I18N-1–5, SESS-1–3, CTXT-1–3" and exit 1.
 
 **Token cost**: `rule-explanations.md` is loaded on-demand only. It is never loaded during normal scans.
 
@@ -472,3 +524,55 @@ Show only rules that appear in the history (skip zero-count columns).
 
 After rendering the trend report: exit 0 (skip the full scan).
 Note: `--history` can be combined with `--explain` to annotate the report, but not with `--diff-only`.
+
+---
+
+## 14. Layer Detection
+
+Detect the project's layer layout once per session and cache the result in
+`.codex/config.json` under `layer_map`. Consumed by any skill that needs to
+distinguish core (pure) code from shell (I/O / framework) code — currently
+`arch-check`, in the future `purity-check`, `immutability-check`, `result-check`,
+and `boundary-check`.
+
+**Detection order** (first match wins):
+
+1. **Functional-core convention** — if both `core/` and `shell/` directories
+   exist anywhere in the project tree, use them:
+   ```json
+   "layer_map": {
+     "core":  ["**/core/**"],
+     "shell": ["**/shell/**"]
+   }
+   ```
+   This is the preferred layout for new projects.
+
+2. **Legacy layered layout** — if `core/` is absent, fall back to the historical
+   heuristic. All I/O-adjacent paths collapse into `shell`:
+   ```
+   core    ← domain/, entities/, models/
+   shell   ← application/, app/, usecases/, services/, infra/, infrastructure/,
+            adapters/, db/, api/, controllers/, handlers/
+   ```
+   Pure domain logic should live under one of the core paths only.
+
+3. **Prompt and cache** — if neither layout is detected, ask the user once:
+   ```
+   "I can't auto-detect the layer layout for this project. Where does pure
+   domain logic live (relative to repo root)? Where does I/O / framework
+   code live? I'll cache the answer in .codex/config.json so I don't ask
+   again."
+   ```
+   Cache the user's answers in `.codex/config.json` `layer_map`. Future sessions
+   skip detection.
+
+**When detection runs**: only when a layer-aware skill is being dispatched
+(currently arch-check). Sessions that load only cross-cutting checks (sec, dep,
+obs, iac, perf, etc.) skip this step.
+
+**Manual override**: users can edit `.codex/config.json` `layer_map` directly.
+The `--refresh` flag forces re-detection on the next session.
+
+**Why the layered fallback**: enforcement should catch terrible agent code, not
+police folder names. New repos adopt `core/`/`shell/`; existing repos keep
+working with their idiomatic layout; nothing silently disables coverage.

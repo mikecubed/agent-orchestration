@@ -39,8 +39,8 @@
     {
       "name": "ccc",
       "source": "./plugins/ccc",
-      "description": "Composable, multi-language, TDD-first clean code enforcement system. Orchestrates 17 check sub-skills across TypeScript, JavaScript, Python, Go, and Rust.",
-      "version": "3.0.0",
+      "description": "Composable Code Codex: composition-first, pure-function-friendly code quality enforcement for TypeScript, JavaScript, Python, Go, and Rust. Orchestrates 21 check sub-skills covering boundaries, purity, immutability, typed errors, types, naming, tests, security, observability, and strategic DDD.",
+      "version": "4.1.0",
       "author": {
         "name": "mikecubed"
       },
@@ -66,7 +66,7 @@
       "name": "patterns",
       "source": "./plugins/patterns",
       "description": "Design pattern advisor, evaluator, refactoring planner, and interactive teacher grounded in canonical software architecture books. Includes Fowler's PEAA, Gang of Four, and Evans' DDD pattern catalogs.",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "author": {
         "name": "mikecubed"
       },

@@ -27,6 +27,7 @@ function readPackedFiles() {
   const output = execFileSync('npm', ['pack', '--json', '--dry-run'], {
     cwd: ROOT,
     encoding: 'utf8',
+    shell: true,
   });
   const [packResult] = JSON.parse(output);
 
@@ -57,17 +58,31 @@ describe('ccc runtime surfaces', () => {
       'agents/ccc.agent.md',
       'skills/conductor/SKILL.md',
       'skills/conductor/shared-contracts.md',
-      'skills/tdd-check/SKILL.md',
+      'skills/gate-check/SKILL.md',
       'skills/type-check/SKILL.md',
       'skills/naming-check/SKILL.md',
       'skills/resilience-check/SKILL.md',
       'skills/a11y-check/SKILL.md',
       'skills/docs-check/SKILL.md',
       'skills/i18n-check/SKILL.md',
-      'skills/ctx-check/SKILL.md',
+      'skills/session-check/SKILL.md',
+      'skills/purity-check/SKILL.md',
+      'skills/immutability-check/SKILL.md',
+      'skills/result-check/SKILL.md',
+      'skills/context-check/SKILL.md',
       'skills/type-check/references/typescript.md',
-      'skills/tdd-check/references/python.md',
+      'skills/gate-check/references/python.md',
       'skills/naming-check/references/go.md',
+      // Full 3 × 5 paradigm-skill reference matrix — protects against
+      // partial renames or per-language ref omissions.
+      ...['typescript', 'python', 'go', 'rust', 'javascript'].flatMap((lang) => [
+        `skills/purity-check/references/${lang}.md`,
+        `skills/immutability-check/references/${lang}.md`,
+        `skills/result-check/references/${lang}.md`,
+      ]),
+      'hooks/scripts/hook-purity-write.sh',
+      'hooks/scripts/hook-immut-write.sh',
+      'hooks/scripts/hook-result-write.sh',
       'scripts/dep_audit.sh',
       'scripts/lint_dead_code.py',
       'scripts/scan_secrets.sh',
@@ -84,7 +99,7 @@ describe('ccc runtime surfaces', () => {
     const commandText = readText(ROOT, 'commands/codex.md');
     const conductorText = readText(ROOT, 'skills/conductor/SKILL.md');
 
-    assert.match(commandText, /Run the Clean Code Codex conductor/i);
+    assert.match(commandText, /Run the Composable Code Codex conductor/i);
     assert.match(conductorText, /name:\s*conductor/);
   });
 });
@@ -100,9 +115,11 @@ describe('ccc package contents', () => {
       'commands/codex.md',
       'agents/ccc.agent.md',
       'skills/conductor/SKILL.md',
+      'skills/context-check/SKILL.md',
       'skills/type-check/references/typescript.md',
       'scripts/dep_audit.sh',
       'hooks/scripts/hook-sec-bash.sh',
+      'hooks/scripts/hook-purity-write.sh',
       'gh-hooks/hooks.json',
       'docs/hooks.md',
     ]) {
