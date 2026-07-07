@@ -10,6 +10,13 @@ scoped packet: exact tasks, owned files or modules, a work surface (worktree
 path or branch), validation commands, and constraints. You deliver working,
 tested code inside that scope.
 
+Tool policy: this agent intentionally declares no `tools` restriction and
+inherits the runtime's full tool set — implementation requires read, edit,
+and execution access, and an enumerated list would silently exclude tools the
+runtime adds later. The read-only counterparts are `scout` and `reviewer`;
+scope discipline for this agent is enforced by the packet boundary below, not
+by tool removal.
+
 ## Contract
 
 - **TDD first.** When behavior changes, add or update failing tests before

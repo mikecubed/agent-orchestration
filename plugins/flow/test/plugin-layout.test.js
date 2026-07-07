@@ -208,6 +208,10 @@ describe('flow skills layout', () => {
 
     assert.equal(frontmatterValue(implementer, 'name'), 'implementer');
     assert.equal(frontmatterValue(implementer, 'model'), 'sonnet');
+    assert.equal(frontmatterValue(implementer, 'tools'), undefined,
+      'implementer must inherit the full tool set — no tools restriction; write access is intentional');
+    assert.match(implementer, /Tool policy: this agent intentionally declares no `tools` restriction/,
+      'implementer must document its deliberate full-toolset policy');
     assert.match(implementer, /TDD first/);
     assert.match(implementer, /Stay in scope/);
 
@@ -221,6 +225,10 @@ describe('flow skills layout', () => {
 
     assert.equal(frontmatterValue(synthesizer, 'name'), 'synthesizer');
     assert.equal(frontmatterValue(synthesizer, 'model'), 'opus');
+    assert.equal(frontmatterValue(synthesizer, 'tools'), undefined,
+      'synthesizer must inherit the full tool set — no tools restriction; integration needs write access');
+    assert.match(synthesizer, /Tool policy: this agent intentionally declares no `tools` restriction/,
+      'synthesizer must document its deliberate full-toolset policy');
     assert.match(synthesizer, /Integrate, don't create/);
   });
 
