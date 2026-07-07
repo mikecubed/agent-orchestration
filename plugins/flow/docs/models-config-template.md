@@ -19,10 +19,13 @@ the latest model of each tier in the active runtime, so an absent key never
 goes stale. Put a value in this file for one of two reasons:
 
 1. **Change a role's tier** — e.g., raise the implementer from Sonnet to Opus.
-2. **Pin an exact model version** — e.g., hold a reviewer on a specific
-   release while you validate a new one. Pinned entries are the only place
-   version-specific model names should appear; review them when new models
-   ship.
+   Works in both runtimes.
+2. **Pin an exact model version (Copilot CLI only)** — e.g., hold a reviewer
+   on a specific release while you validate a new one. Claude Code cannot
+   pin: its Agent tool accepts tier aliases only, so `.claude/models.yaml`
+   values are always aliases. Pinned entries in `.copilot/models.yaml` are
+   the only place version-specific model names should appear; review them
+   when new models ship.
 
 ---
 

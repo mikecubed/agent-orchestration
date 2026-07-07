@@ -54,7 +54,7 @@ The 2026-07 evaluation of the plugin found:
 | D1 | **Fable is opt-in only**, never a default. Its home is complex planning/decomposition (plan escalation, swarm topology + synthesis). Requires explicit developer confirmation because of premium cost and always-on thinking. |
 | D2 | **Both runtimes stay supported; Claude Code is the first-class target.** Ship Claude Code-native role agents; keep Copilot CLI behavior working. |
 | D3 | **Runtime-split instructions are allowed** where capabilities genuinely differ (e.g., rescue/monitoring mechanics), as long as both paths are documented. |
-| D4 | **No pinned model versions.** All defaults reference latest tiers (aliases on Claude Code: `haiku`/`sonnet`/`opus`/`fable`; "latest <tier>" wording for Copilot). `models.yaml` remains the escape hatch where a project may pin an exact model. |
+| D4 | **No pinned model versions.** All defaults reference latest tiers (aliases on Claude Code: `haiku`/`sonnet`/`opus`/`fable`; "latest <tier>" wording for Copilot). `models.yaml` remains the escape hatch where a project may pin an exact model — Copilot CLI only, since Claude Code's Agent tool accepts aliases exclusively. |
 | D5 | This document is the tracker; work lands as one coordinated v3.1.0 change set (Phase 5 may split into a follow-up). |
 
 ### Open questions — all resolved

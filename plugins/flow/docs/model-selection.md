@@ -17,9 +17,12 @@ runtime, so defaults do not go stale when new models ship.
 - **Copilot CLI** — select the newest model of the tier available in the
   runtime's model picker (for example, the latest Claude Sonnet release for an
   implementer role).
-- **Pinning** — when a project needs a specific model version, set an exact
-  model name in `models.yaml` (see `docs/models-config-template.md`). Pinning
-  is a per-project decision; plugin defaults never pin.
+- **Pinning (Copilot CLI only)** — when a project needs a specific model
+  version, set an exact model name in `.copilot/models.yaml` (see
+  `docs/models-config-template.md`). Claude Code cannot pin: the Agent tool
+  accepts tier aliases only, so `.claude/models.yaml` values are aliases and
+  always resolve to the tier's latest model. Pinning is a per-project
+  decision; plugin defaults never pin.
 
 ## Resolution chain (all skills)
 

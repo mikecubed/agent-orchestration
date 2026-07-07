@@ -77,7 +77,7 @@ Resolve the active model for each role using this priority chain:
 
 #### Default model tiers
 
-Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`); an exact model name in `models.yaml` acts as a project-level pin.
+Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`) — aliases are the only values it accepts, so Claude Code always runs the tier's latest model. Pinning an exact model version via `models.yaml` is a Copilot CLI capability (`.copilot/models.yaml` only).
 
 | Role        | Claude Code                          | Copilot CLI                      | Effort |
 |-------------|--------------------------------------|----------------------------------|--------|

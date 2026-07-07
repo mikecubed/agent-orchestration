@@ -72,7 +72,7 @@ Resolve the active model for each role using this priority chain:
 
 #### Default model tiers
 
-Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`); an exact model name in `models.yaml` acts as a project-level pin.
+Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`) — aliases are the only values it accepts, so Claude Code always runs the tier's latest model. Pinning an exact model version via `models.yaml` is a Copilot CLI capability (`.copilot/models.yaml` only).
 
 | Role             | Claude Code                          | Copilot CLI                      | Effort |
 |------------------|--------------------------------------|----------------------------------|--------|
@@ -198,7 +198,7 @@ Do not treat every automated finding as truth. Ground them in the actual code an
 
 #### Blocker verification
 
-Adversarially verify each `blocker` finding before it reaches the verdict: send the finding and the relevant code context to a read-only verification pass (in Claude Code, the `flow:reviewer` agent) with the instruction to **refute** the finding against the actual code. A finding that survives refutation stays a blocker; a refuted finding is downgraded with the refutation recorded. Bound the pass to blocker findings only. When there are no blockers, skip it and record `blocker-verification: skipped` in the readiness report.
+Adversarially verify each `blocker` finding before it reaches the verdict: send the finding and the relevant code context to a read-only verification pass (in Claude Code, the `flow:reviewer` agent) with the instruction to **refute** the finding against the actual code. A finding that survives refutation stays a blocker; a refuted finding is downgraded with the refutation recorded. Bound the pass to blocker findings only. When there are no blockers, skip it and record `Blocker verification: skipped` in the readiness report.
 
 ### 5. Run a final whole-diff review
 
