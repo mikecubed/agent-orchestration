@@ -7,9 +7,9 @@ description: Route bounded delivery work to the best-fit specialist skill based 
 
 ## Purpose
 
-Use this skill as the entry point for executing bounded delivery work — implementation, debugging, or complex decomposition — when the developer has an accepted plan, task list, or well-scoped change request and needs the right execution strategy chosen automatically.
+Entry point for bounded delivery work — implementation, debugging, or complex decomposition — when the developer has an accepted plan, task list, or well-scoped change request and needs the right execution strategy chosen automatically.
 
-This is a thin coordinator. It inspects the incoming request, classifies its shape, selects the best-fit downstream skill, and delegates. It does **not** perform implementation, planning, review, or release work itself.
+This is a thin coordinator: it classifies the incoming request, selects the best-fit downstream skill, and delegates. It does **not** perform implementation, planning, review, or release work itself.
 
 Persistent team, squad, or fleet-style long-lived orchestration is out of scope for this skill. Use a separate orchestration layer if persistent coordination is needed.
 
@@ -93,22 +93,16 @@ The direct lane is first-class only when **all** of the following are true:
 4. validation commands or quality gates are known, even if they may later end in `partial` or `not-run`;
 5. the work is not primarily debugging-shaped and does not already require multiple parallel tracks.
 
-When the direct lane is selected, prepare one direct-execution packet for the
-runtime-native scoped implementer agent. The packet must include:
+When the direct lane is selected, prepare one direct-execution packet for the runtime-native scoped implementer agent. The packet must include:
 
 - task or change summary;
 - bounded file or module surface;
 - acceptance criteria and known constraints;
 - validation commands and quality gates;
 - any reusable factual brief or context facts already known;
-- the shared defaults consumed for this route — `artifact-sinks.track-reports`
-  for the direct-execution report sink and `review.mode` for the default
-  review-mode suggestion — or an explicit note that the route fell back to
-  workflow-local behavior because those keys were absent.
+- the shared defaults consumed for this route — `artifact-sinks.track-reports` for the direct-execution report sink and `review.mode` for the default review-mode suggestion — or an explicit note that the route fell back to workflow-local behavior because those keys were absent.
 
-The direct implementer must return a durable direct-execution outcome artifact
-using the template in `docs/workflow-artifact-templates.md`. At minimum, that
-artifact records:
+The direct implementer must return a durable direct-execution outcome artifact using the template in `docs/workflow-artifact-templates.md`. At minimum, that artifact records:
 
 - request summary and route rationale;
 - changed files or the explicit no-change reason;
@@ -118,9 +112,7 @@ artifact records:
 - review handoff payload or skipped-review reason;
 - next action.
 
-If the work expands beyond the direct lane after delegation, do not silently
-continue. Apply the rescue and reroute rules in
-§ Direct-Route Rescue and Reroute Contract.
+If the work expands beyond the direct lane after delegation, do not silently continue — apply the rescue and reroute rules in § Direct-Route Rescue and Reroute Contract.
 
 ### Deflection rules
 
@@ -151,68 +143,33 @@ Use this decision matrix to resolve the route outcome. Evaluate conditions top-t
 
 ### Decision examples
 
-**Example 1 — Direct implementation**
+**Direct** — "Deliver T012: add the retry helper to src/utils/retry.ts with unit tests."
+Classification: task reference (single task, single file) → Route: direct.
+Rationale: one task, one file, clear scope — no orchestration overhead needed.
+Forwarded: task ID T012, file, validation command, direct report sink, default review mode.
 
-```text
-Input: "Deliver T012: add the retry helper to src/utils/retry.ts with unit tests."
-Classification: task reference (single task, single file)
-Route: direct
-Rationale: One task, one file, clear scope — no orchestration overhead needed.
-Forwarded: task ID T012, file src/utils/retry.ts, validation: npm test -- test/utils/retry.test.ts, direct report sink: .flow/artifacts/direct-execution-retry-helper.md, default review mode: report-only (from shared defaults or local heuristic)
-```
+**Parallel** — "Implement T005 (API validation) and T006 (database migration) — independent."
+Classification: task reference (multiple independent tasks) → Route: parallel → `/flow:parallel-impl`.
+Rationale: two independent tasks touching different modules — parallel tracks reduce wall time.
+Forwarded: task IDs, track boundaries, validation commands per track.
 
-**Example 2 — Parallel implementation**
+**Swarm** — "Refactor the payment subsystem — spans 4 modules, boundaries unclear."
+Classification: change description (large, boundary-uncertain) → Route: swarm → `/flow:swarm`.
+Rationale: decomposition is non-trivial, boundaries are emergent, multiple specializations likely needed.
 
-```text
-Input: "Implement T005 (API validation) and T006 (database migration) — they're independent."
-Classification: task reference (multiple independent tasks)
-Route: parallel → /flow:parallel-impl
-Rationale: Two independent tasks touching different modules — parallel tracks reduce wall time.
-Forwarded: task IDs [T005, T006], track boundaries, validation commands per track
-```
+**Debug** — "The /users endpoint returns 500 after the last deploy. I can't reproduce locally."
+Classification: bug report → Route: debug → `/flow:debug`.
+Rationale: specific, non-reproducible failure — needs structured fault isolation.
 
-**Example 3 — Swarm orchestration**
-
-```text
-Input: "Refactor the payment subsystem — it spans 4 modules and I'm not sure where the boundaries are."
-Classification: change description (large, boundary-uncertain)
-Route: swarm → /flow:swarm
-Rationale: Decomposition is non-trivial; boundaries are emergent; multiple specializations likely needed.
-Forwarded: goal description, relevant top-level modules, validation commands
-```
-
-**Example 4 — Systematic debugging**
-
-```text
-Input: "The /users endpoint returns 500 after the last deploy. I can't reproduce locally."
-Classification: bug report
-Route: debug → /flow:debug
-Rationale: Specific failure symptom, non-reproducible locally — needs structured fault isolation.
-Forwarded: symptom description, affected endpoint, relevant files, reproduction attempts so far
-```
-
-**Example 5 — Deflection to planning**
-
-```text
-Input: "Build the notification system."
-Classification: broad execution request (no plan, no task list, no acceptance criteria)
-Route: deflect → /flow:plan
-Rationale: No accepted plan or scoped tasks — delivery cannot begin without scope.
-Deflection rule: No scope.
-```
+**Deflect** — "Build the notification system."
+Classification: broad execution request (no plan, no task list, no acceptance criteria) → Route: deflect → `/flow:plan`.
+Rationale: no accepted plan or scoped tasks — delivery cannot begin without scope. Deflection rule: no scope.
 
 ## Workflow
 
 ### 1. Classify the incoming request
 
-Read the developer's request and classify it as one of:
-
-- task reference;
-- change description;
-- bug report;
-- broad execution request.
-
-If the classification is ambiguous, ask the developer one clarifying question before proceeding.
+Classify the request as one of: task reference, change description, bug report, or broad execution request. If ambiguous, ask the developer one clarifying question before proceeding.
 
 ### 2. Check for deflection
 
@@ -220,9 +177,7 @@ Evaluate the deflection rules in order. If any rule triggers, state the rule, re
 
 ### 3. Gather or reuse context
 
-If a factual brief or context facts already exist in the session or repository (e.g., from a prior `/flow:map-codebase` or scout run), reuse them. Do not re-run discovery when the facts are already available and current.
-
-If no context exists and the request is non-trivial (more than a single well-scoped file change), run a lightweight scout pass to produce a factual brief before routing.
+Reuse an existing factual brief or context facts (e.g., from a prior `/flow:map-codebase` or scout run) instead of re-running discovery. If none exists and the request is non-trivial (more than a single well-scoped file change), run a lightweight scout pass to produce a factual brief before routing.
 
 ### 4. Evaluate the invocation matrix
 
@@ -230,10 +185,7 @@ Walk the invocation matrix top-to-bottom. The first matching row determines the 
 
 ### 5. Delegate to the downstream execution path
 
-Invoke the chosen downstream execution target with the forwarded inputs:
-
-- for **parallel**, **swarm**, and **debug**, delegate to the named downstream skill;
-- for **direct**, delegate to the runtime-native scoped implementer agent for the active environment (for example, the current coding agent running on the single-task slice) with the explicit direct-execution packet and the requirement to return the direct-execution outcome report defined above.
+For **parallel**, **swarm**, and **debug**, delegate to the named downstream skill. For **direct**, delegate to the runtime-native scoped implementer agent for the active environment with the explicit direct-execution packet, requiring the direct-execution outcome report defined above.
 
 The coordinator's job ends at delegation — it does not monitor or manage the downstream execution. The downstream skill or scoped implementer agent owns its own progress tracking, rescue policy, and completion gates.
 
@@ -243,8 +195,7 @@ Before and after delegation, ensure the routing rationale is captured in a durab
 
 ## Direct-Route Rescue and Reroute Contract
 
-If a chosen **direct** route stops fitting the work shape, rescue before
-abandonment. Record every rescue action in the durable direct-execution report.
+If a chosen **direct** route stops fitting the work shape, rescue before abandonment. Record every rescue action in the durable direct-execution report.
 
 ### Reroute triggers
 
@@ -259,41 +210,17 @@ Reroute or stop when any of the following becomes true:
 
 Apply this sequence in order:
 
-1. **Narrow once** — trim the request back to one safe direct slice if a smaller
-   route is obvious and accepted by the available scope.
+1. **Narrow once** — trim the request back to one safe direct slice if a smaller route is obvious and accepted by the available scope.
 2. **Reroute by shape**:
-   - to `/flow:parallel-impl` when the work
-     splits into multiple independent ready slices;
-   - to `/flow:swarm` when decomposition or
-     coupling is non-trivial;
-   - to `/flow:debug` when the work is really a
-     bug, regression, or fault-isolation task.
-3. **Return to planning** — if the route is blocked by a missing decision or
-   unsafe ambiguity, send the work to `/flow:plan`
-   or ask one clarifying question when the gap is truly singular.
-4. **Stop explicitly** — if no safe reroute exists, stop with a durable artifact
-   that records the blocking reason, current validation state, and recommended
-   next action.
+   - to `/flow:parallel-impl` when the work splits into multiple independent ready slices;
+   - to `/flow:swarm` when decomposition or coupling is non-trivial;
+   - to `/flow:debug` when the work is really a bug, regression, or fault-isolation task.
+3. **Return to planning** — if the route is blocked by a missing decision or unsafe ambiguity, send the work to `/flow:plan`, or ask one clarifying question when the gap is truly singular.
+4. **Stop explicitly** — if no safe reroute exists, stop with a durable artifact that records the blocking reason, current validation state, and recommended next action.
 
 ### Direct-route rescue example
 
-```text
-Input: "Add validation to src/api/users.ts."
-Initial route: direct
-
-During execution:
-  - the implementer discovers that the API contract, DB schema, and frontend form
-    must all change together.
-
-Rescue result:
-  - trigger: scope expansion
-  - action: reroute → /flow:parallel-impl
-  - rationale: the work is no longer one bounded direct slice
-  - direct-execution report state: rerouted
-  - Validation outcome: not-run
-  - Next action: split the new slices into explicit tracks and continue through
-    the parallel implementation loop
-```
+"Add validation to src/api/users.ts" starts as **direct**, but during execution the implementer discovers the API contract, DB schema, and frontend form must all change together. Rescue result: trigger scope expansion; action reroute → `/flow:parallel-impl`; direct-execution report state `rerouted`; `Validation outcome: not-run`; next action split the new slices into explicit tracks and continue through the parallel implementation loop.
 
 ## Required Gates
 
@@ -328,36 +255,22 @@ Before stopping, record the reason and any partial classification or context gat
 
 ## Post-Delivery Handoffs
 
-After the downstream skill completes its work, the coordinator recommends — but does not enforce — the appropriate next workflow phase. The coordinator's responsibility ends at the recommendation; it does not invoke or monitor the follow-up skill.
+After the downstream skill completes its work, the coordinator recommends — but does not enforce or invoke — the appropriate next workflow phase. Its responsibility ends at the recommendation.
 
 ### Default review handoff
 
-When the downstream execution concludes with a non-empty diff, the coordinator
-recommends routing the completed work into
-`/flow:diff-review` as the default follow-up.
-This is the standard next step for any delivery that produced code changes. A
-`fail`, `partial`, or `not-run` validation outcome does not erase the handoff;
-it must be passed through explicitly so the next actor can decide whether to fix
-before or during review.
+When the downstream execution concludes with a non-empty diff — code, tests, configuration, or documentation — the coordinator recommends routing the work into `/flow:diff-review` as the default follow-up. A `fail`, `partial`, or `not-run` validation outcome does not erase the handoff; pass it through explicitly so the next actor can decide whether to fix before or during review. Skip the handoff only when the downstream skill produced no changes, and note the reason.
 
 The handoff recommendation must include:
 
 1. the **diff surface** — branch name, commit range, or PR reference covering the delivered work;
 2. the **validation outcome** — the downstream skill's own validation result, using the normalized tokens `pass`, `fail`, `partial`, or `not-run`;
 3. the **direct-execution report, track report, or delivery log** reference — so the reviewer has traceability back to the routing decision and delivered scope;
-4. a **mode suggestion** — use the configured default review mode when shared workflow defaults declare `review.mode`; otherwise suggest `interactive` for complex or high-risk changes and `report-only` for routine or well-tested deliveries.
-
-If the delivery produced a non-empty diff — code, tests, configuration, or documentation — keep the default review handoff. Skip the review handoff only when the downstream skill produced no changes and note the reason.
+4. a **mode suggestion** — use the configured `review.mode` when shared workflow defaults declare it; otherwise suggest `interactive` for complex or high-risk changes and `report-only` for routine or well-tested deliveries.
 
 ### Reusable-learning handoff
 
-When the delivery outcome contains a durable, reusable lesson — a non-obvious debugging insight, an unexpected dependency interaction, a configuration pattern worth preserving, or a resolution that future contributors would benefit from — the coordinator recommends routing the lesson into `/flow:knowledge-save`.
-
-This handoff is **conditional**, not automatic. Recommend it only when the delivery produced knowledge that:
-
-- is not already captured in existing documentation or knowledge artifacts;
-- would be useful beyond the current task or session;
-- is specific enough to be actionable (not a general best practice).
+When the delivery outcome contains a durable, reusable lesson — a non-obvious debugging insight, an unexpected dependency interaction, a configuration pattern worth preserving — the coordinator recommends routing it into `/flow:knowledge-save`. This handoff is **conditional**, not automatic: recommend it only when the knowledge is not already captured elsewhere, would be useful beyond the current task, and is specific enough to be actionable (not a general best practice). Routine implementations that follow established patterns do not qualify.
 
 The handoff recommendation must include:
 
@@ -366,20 +279,13 @@ The handoff recommendation must include:
 3. a **summary** — a brief description of what was learned;
 4. a **sink suggestion** — a proposed location for the knowledge artifact, following the repository's conventions.
 
-If no durable reusable lesson emerged from the delivery, do not recommend this handoff. Routine implementations that follow established patterns do not qualify.
-
 ### Handoff sequence
 
-When both handoffs apply, recommend them in this order:
-
-1. **Review first** — `/flow:diff-review` to validate the delivered code.
-2. **Knowledge capture second** — `/flow:knowledge-save` to extract any reusable lessons after the review confirms the work is sound.
-
-This ordering ensures knowledge is captured from reviewed, validated work rather than from a potentially incomplete delivery.
+When both handoffs apply, recommend **review first** (`/flow:diff-review`, to validate the delivered code) and **knowledge capture second** (`/flow:knowledge-save`, to extract reusable lessons once the review confirms the work is sound). This ensures knowledge is captured from reviewed, validated work rather than a potentially incomplete delivery.
 
 ## Deflection Behavior
 
-The coordinator must not attempt delivery when the request belongs to a different workflow phase. The deflection rules in § Routing Contract define the triggers; this section provides additional guidance on recognizing and handling deflection scenarios.
+The coordinator must not attempt delivery when the request belongs to a different workflow phase. The deflection rules in § Routing Contract define the triggers; this section adds recognition guidance.
 
 ### Recognizing underspecified requests
 
@@ -387,10 +293,10 @@ A request is underspecified when it lacks enough information to classify against
 
 - no task IDs, plan reference, or change description;
 - no acceptance criteria or definition of done;
-- scope described only in terms of outcomes ("make it faster") without concrete targets;
-- the request assumes context that is not present in the session or repository.
+- scope described only as an outcome ("make it faster") without concrete targets;
+- the request assumes context not present in the session or repository.
 
-When the coordinator detects underspecification, it deflects to `/flow:plan` with a brief explanation of what is missing. It does not attempt partial delivery or guess at scope.
+Deflect to `/flow:plan` with a brief explanation of what is missing; do not attempt partial delivery or guess at scope. Example: "Build the notification system" (no plan, no task list, no acceptance criteria) → deflect → `/flow:plan`.
 
 ### Recognizing ideation-shaped requests
 
@@ -400,54 +306,9 @@ A request is ideation-shaped when it explores possibilities rather than committi
 - asks for trade-off analysis, comparison, or option enumeration;
 - seeks validation of an idea rather than execution of a decision.
 
-When the coordinator detects an ideation-shaped request, it deflects to `/flow:brainstorm` and states which signal triggered the deflection.
+Deflect to `/flow:brainstorm` and state which signal triggered the deflection. Example: "Should we use WebSockets or SSE for the live updates?" → deflect → `/flow:brainstorm`.
 
-### Deflection examples
-
-**Example — Underspecified request**
-
-```text
-Input: "Build the notification system."
-Classification: broad execution request
-Deflection rule: No scope — no plan, no task list, no acceptance criteria.
-Action: deflect → /flow:plan
-Message: "This request has no accepted plan, task list, or scoped acceptance
-  criteria. Route to /flow:plan to produce
-  a delivery-ready plan before returning here."
-```
-
-**Example — Ideation-shaped request**
-
-```text
-Input: "Should we use WebSockets or SSE for the live updates?"
-Classification: not a delivery request
-Deflection rule: Ideation-shaped — asks for comparison without a committed direction.
-Action: deflect → /flow:brainstorm
-Message: "This is an exploratory trade-off question, not bounded delivery work.
-  Route to /flow:brainstorm for structured analysis."
-```
-
-**Example — Release-shaped request**
-
-```text
-Input: "Bump the version to 2.0 and update the changelog."
-Classification: not a delivery request
-Deflection rule: Release-shaped — asks about versioning and changelog.
-Action: deflect → /flow:release
-Message: "Version bumps and changelog updates belong to the release workflow.
-  Route to /flow:release."
-```
-
-**Example — Review-shaped request**
-
-```text
-Input: "Check my PR for issues before I merge."
-Classification: not a delivery request
-Deflection rule: Review-shaped — asks to review an existing diff.
-Action: deflect → /flow:diff-review
-Message: "This is a review request, not delivery work. Route to
-  /flow:diff-review."
-```
+The same recognition pattern applies to review-shaped requests ("Check my PR for issues before I merge" → deflect → `/flow:diff-review`) and release-shaped requests ("Bump the version to 2.0 and update the changelog" → deflect → `/flow:release`).
 
 ## Coordinator-Shape Contract
 
@@ -491,14 +352,10 @@ Coordinator:
   2. Deflection check: plan exists in .sdd/feature-abc/tasks.md — no deflection.
   3. Context: reusing factual brief from earlier map-codebase run.
   4. Ready tasks: T007 (src/api/routes.ts), T008 (src/db/migrations/), T009 (src/api/routes.ts).
-     T007 and T009 share the same file — serialize them.
-     T008 is independent.
-  5. Matrix evaluation:
-     - Not a bug → skip row 1
-     - Has scope → skip row 2
-     - Not exploratory → skip row 3-5
-     - Decomposition is straightforward → skip row 6
-     - 2 independent tracks (T007+T009 serial, T008 parallel) → row 7 matches
+     T007 and T009 share the same file — serialize them. T008 is independent.
+  5. Matrix evaluation: not a bug, has scope, not exploratory, decomposition is
+     straightforward → 2 independent track groups (T007+T009 serial, T008 parallel)
+     matches row 7.
   6. Route: parallel → /flow:parallel-impl
      Rationale: Two independent track groups — parallel tracks reduce wall time while
      serializing the coupled pair.
@@ -516,18 +373,15 @@ Coordinator post-delivery recommendation:
   1. Review handoff → /flow:diff-review
      Diff surface: feat/feature-abc against main
      Validation outcome: pass
-     Direct-execution report / track report: .flow/artifacts/track-report-feature-abc.md
+     Track report: .flow/artifacts/track-report-feature-abc.md
      Mode suggestion: interactive (multiple files across two modules)
 
-  2. Knowledge capture handoff → /flow:knowledge-save
-     (Conditional — only if the delivery produced a reusable lesson.)
-     In this case: the parallel track discovered that T007 and T009 required
-     serialization despite appearing independent — this file-coupling heuristic
-     is worth capturing.
+  2. Knowledge capture handoff → /flow:knowledge-save (conditional — only because the
+     delivery produced a reusable lesson)
+     Lesson: T007 and T009 required serialization despite appearing independent —
+     a file-coupling heuristic worth capturing.
      Source type: parallel-impl
-     Source references: track report, commits on feat/feature-abc
-     Summary: "Tasks touching the same file must be serialized even when their
-       logical scopes are independent."
+     Source references: batch summary + track reports for T007/T009
      Sink suggestion: docs/knowledge/ (per repository convention)
 ```
 
@@ -535,16 +389,7 @@ Coordinator post-delivery recommendation:
 
 The recommended default loop for bounded delivery work:
 
-```text
-1. /flow:plan
-   → Produces an accepted plan with scoped tasks and acceptance criteria.
-
-2. /flow:deliver
-   → Routes the ready tasks to the best-fit execution skill.
-
-3. /flow:diff-review
-   → Reviews any non-empty delivered diff (default post-delivery handoff).
-
-4. /flow:knowledge-save
-   → Captures any durable reusable lessons (conditional post-delivery handoff).
-```
+1. `/flow:plan` — produces an accepted plan with scoped tasks and acceptance criteria.
+2. `/flow:deliver` — routes the ready tasks to the best-fit execution skill.
+3. `/flow:diff-review` — reviews any non-empty delivered diff (default post-delivery handoff).
+4. `/flow:knowledge-save` — captures any durable reusable lessons (conditional post-delivery handoff).

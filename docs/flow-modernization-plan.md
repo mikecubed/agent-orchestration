@@ -271,14 +271,14 @@ coordinated assertion updates).
 
 ### Phase 5 — De-prescription pass (highest risk — may split to v3.2)
 
-- [-] **T5.1** Audit the four longest skills (pr-resolve 636, parallel-impl
+- [x] **T5.1** Audit the four longest skills (pr-resolve 636, parallel-impl
   603, idea-to-done 555, deliver 550 lines) for prior-model scaffolding:
   procedural narration that restates what gates already enforce, duplicated
   template bodies (point to `docs/workflow-artifact-templates.md` instead),
   and defensive repetition. Keep: gates, stop conditions, invariants, every
   test-pinned phrase. Target: meaningful reduction in always-loaded tokens
   without changing behavior contracts.
-- [-] **T5.2** Smoke-validate before/after on Claude Code: run one
+- [x] **T5.2** Smoke-validate before/after on Claude Code: run one
   representative invocation of parallel-impl (2 tracks) and pr-resolve
   against a sandbox repo; compare gate compliance and artifact output.
 - [x] **T5.3** Decide: land with v3.1.0 or defer to a follow-up release.
@@ -334,3 +334,5 @@ line-count reduction recorded per skill.
 | 2026-07-07 | Phase 4 complete: runtime-split monitoring notes in parallel-impl and swarm (hard invariants untouched); read-only fan-out exemption in parallel-impl + defaults contract; worktree skill documents Agent-tool `isolation: "worktree"` alternative. |
 | 2026-07-07 | Phase 5 deferred to v3.2 (T5.3 decision). |
 | 2026-07-07 | Phase 6: version 3.1.0 across all manifests, marketplace metadata, and lockfile; README layout updated; CHANGELOG entry added. All suites green (umbrella 5, flow 42, ccc 4, patterns 23); `validate:runtime` passed both runtimes; live check confirms all seven `flow:*` agents load in Claude Code. T6.5 (PR) pending maintainer go-ahead. |
+| 2026-07-07 | v3.1.0 PR #46 opened; two review rounds resolved (18 threads: 13 pinning-wording partially-valid fixes, 1 field-name fix, 4 tool-policy threads — implementer/synthesizer now document their deliberate full-toolset policy, locked by tests); merge conflict with the ccc 4.0/4.1 train resolved; squash-merged to main as 8775fc0. |
+| 2026-07-08 | Phase 5 (T5.1/T5.2) executed on `feat/flow-3.2-deprescription`: four implementer agents (cap 2 concurrent, per the plugin's own discipline) trimmed pr-resolve 629→495, parallel-impl 617→444, idea-to-done 555→453, deliver 550→395 (~24% combined). Independent hunk-by-hunk contract review: no blocker/major findings; 5 minor/nit fixes applied (Example direction, restored `merge target` field, auto-mode example annotation, stall-counter clause, example field), 2 nits declined. Full suite + `validate:runtime` green; all 21 skills load in Claude Code. Version 3.2.0 across manifests/marketplace/lockfile. |

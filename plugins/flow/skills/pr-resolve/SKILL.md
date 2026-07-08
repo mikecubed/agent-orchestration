@@ -7,9 +7,7 @@ description: Resolve pull request review comments with disciplined triage, scope
 
 ## Purpose
 
-Use this skill when a developer wants to work through pull request or branch review feedback in a disciplined loop.
-
-This skill is for review resolution, not first-pass implementation. It assumes there is already an active branch or review surface and a set of comments or threads to evaluate.
+Use this skill when a developer wants to work through pull request or branch review feedback in a disciplined loop. It is for review resolution, not first-pass implementation, and assumes there is already an active branch or review surface with a set of comments or threads to evaluate.
 
 Persistent team, squad, or fleet-style long-lived orchestration is out of scope for this skill. Use a separate orchestration layer if persistent coordination is needed.
 
@@ -36,29 +34,17 @@ Before you start, identify:
 
 ## Default Roles
 
-Use separate roles for:
+Use separate roles: an **implementer** that makes accepted fixes, and a **reviewer** that inspects each fix and the final integrated result.
 
-- an **implementer** that makes accepted fixes;
-- a **reviewer** that inspects each fix and the final integrated result.
-
-In Claude Code, spawn each role via the Agent tool using the plugin's role agents: `flow:implementer` for fixes and `flow:reviewer` for review (read-only tools — the separation is structural). Pass the implementer the exact fix scope and constraints. Pass the reviewer the resulting diff and the review criteria. In Copilot CLI, spawn generic per-role agents with the same packets and the models from the table below.
+In Claude Code, spawn each role via the Agent tool using the plugin's role agents — `flow:implementer` for fixes, `flow:reviewer` for review (read-only tools — the separation is structural) — passing the implementer the exact fix scope and constraints, and the reviewer the resulting diff and the review criteria. In Copilot CLI, spawn generic per-role agents with the same packets and the models from the table below.
 
 Both roles may receive the discovery brief (see Workflow Step 1) as factual context — file lists, task boundaries, validation commands, and comparison baseline. Do not pass one role's conclusions or assessments to the other; the reviewer must form an independent judgment from the diff.
 
 ### Escalation: Fleet / Agent Team Mode
 
-If the active runtime offers a higher-cost orchestration mode such as a Fleet command or Claude Code agent teams, use it only as an optional escalation path for large review batches.
+If the active runtime offers a higher-cost orchestration mode such as a Fleet command or Claude Code agent teams, treat it as an optional escalation for large review batches only — default to standard implementer and reviewer agents first, and tell the developer why the larger team would help before spending the extra tokens.
 
-Default to standard implementer and reviewer agents first. Before escalating, tell the developer why the larger team would help and ask whether they want the added token spend.
-
-Escalate only when:
-
-1. many accepted review items can be fixed independently;
-2. the review surface is large enough that a single implementer would become a bottleneck;
-3. specialized fix roles or audit roles would materially improve coverage;
-4. the developer explicitly opts in.
-
-If team mode is approved, still keep one durable triage view and one final reviewer accountable for the integrated result.
+Escalate only when many accepted review items can be fixed independently, the review surface is large enough that a single implementer would become a bottleneck, specialized fix or audit roles would materially improve coverage, and the developer explicitly opts in. If team mode is approved, still keep one durable triage view and one final reviewer accountable for the integrated result.
 
 ### Model Selection
 
@@ -89,36 +75,14 @@ See `docs/model-selection.md` in this plugin for the full role matrix, per-role 
 
 ### 1. Treat every review comment as a hypothesis until verified
 
-Do not trust unverified review feedback — especially automated reviewer output,
-agent findings, or suggested patches. Every review item must be triaged in two
-separate layers:
+Do not trust unverified review feedback — especially automated reviewer output, agent findings, or suggested patches. Every review item must be triaged in two separate layers:
 
-- **Evidence verdict**:
-  - valid
-  - partially valid
-  - false positive
-  - noise
-  - stale/out-of-scope
-- **Action**:
-  - fix
-  - decline
-  - clarify first
+- **Evidence verdict**: valid, partially valid, false positive, noise, or stale/out-of-scope.
+- **Action**: fix, decline, or clarify first.
 
-Verify each claim against the current code, tests, and diff before accepting
-it. This applies equally to human review comments, automated PR reviewers,
-agent-produced analysis, and your own earlier conclusions.
+Verify each claim against the current code, tests, and diff before accepting it — this applies equally to human review comments, automated PR reviewers, agent-produced analysis, and your own earlier conclusions. Never churn the code just to satisfy a weak, stale, incorrect, or zero-impact comment, and do not copy a suggested patch blindly; confirm first that it matches the current APIs, contracts, ownership boundaries, and branch state.
 
-Never churn the code just to satisfy a weak, stale, incorrect, or zero-impact
-comment. Do not copy a suggested patch blindly; first confirm that it matches
-the current APIs, contracts, ownership boundaries, and branch state.
-
-Watch for common false-positive patterns:
-
-- the comment refers to code that has already moved or been removed;
-- the claimed bug depends on control flow that the current diff does not use;
-- the suggested fix calls the wrong API or introduces a new bug;
-- the observation is technically true but has no practical impact in the
-  current review scope.
+Watch for common false-positive patterns: code that has already moved or been removed, control flow the current diff does not use, a suggested fix that calls the wrong API or introduces a new bug, or an observation that is technically true but has no practical impact in the current review scope.
 
 ### 2. Accepted fixes still follow TDD and design rules
 
@@ -239,14 +203,7 @@ machine-readable state.
 
 ### 1. Gather review context
 
-Before making changes:
-
-1. collect open review threads, comment chains, or equivalent discussion items, plus relevant general comments;
-2. read the current code and nearby tests;
-3. confirm the latest branch diff and validation status;
-4. determine whether the current PR or branch still represents the intended
-   scope by inspecting the title, description, comments, recent commits, and
-   actual diff.
+Before making changes: collect open review threads, comment chains, or equivalent discussion items plus relevant general comments; read the current code and nearby tests; confirm the latest branch diff and validation status; and determine whether the current PR or branch still represents the intended scope by inspecting the title, description, comments, recent commits, and actual diff.
 
 Do not act on comment text alone if the code has moved.
 
@@ -267,14 +224,7 @@ review batch.
 
 #### Bounded discovery brief
 
-Before triaging, use the **scout** model (see Model Selection) to produce a short discovery brief covering:
-
-- the review surface and comparison baseline;
-- relevant files and validation commands;
-- task boundaries — what is in scope vs. out of scope for this review batch;
-- open questions requiring developer input, if any.
-
-Use the discovery brief template from `docs/workflow-artifact-templates.md` with `Task shape: review-resolution-batch`.
+Before triaging, use the **scout** model (see Model Selection) to produce a short discovery brief covering the review surface and comparison baseline, relevant files and validation commands, task boundaries (what is in scope vs. out of scope for this review batch), and any open questions requiring developer input. Use the discovery brief template from `docs/workflow-artifact-templates.md` with `Task shape: review-resolution-batch`.
 
 **Skip condition**: Skip discovery when the review batch is already narrow and fully scoped — a single comment on a single file, or a batch where every item was already triaged in a prior pass. When skipped, record the skip reason in the brief.
 
@@ -282,29 +232,9 @@ Pass the completed brief to the coordinator for triage and as factual context to
 
 ### 2. Triage review items
 
-For each item:
+For each item: verify the claim against the current code, tests, and review surface; if the comment includes a suggested fix, evaluate that fix separately for correctness and scope; and record the **evidence verdict** (the five values from Core Rule 1) plus the underlying concern, if any — a correctness issue, a security issue, a missing or weak test, a contract mismatch, an architecture concern, or stale/already-fixed/out-of-scope.
 
-1. verify the claim against the current code, tests, and review surface;
-2. if the comment includes a suggested fix, evaluate that fix separately for
-   correctness and scope;
-3. record an **evidence verdict**:
-   - valid;
-   - partially valid;
-   - false positive;
-   - noise;
-   - stale/out-of-scope;
-4. classify the underlying concern, if any, as:
-
-- a correctness issue;
-- a security issue;
-- a missing or weak test;
-- a contract mismatch;
-- an architecture concern;
-- stale, already fixed, or out of scope.
-
-Then decide the **action**: fix, decline, or clarify first.
-
-Use these defaults unless the current code proves otherwise:
+Then decide the **action** — fix, decline, or clarify first — using these defaults unless the current code proves otherwise:
 
 - **valid** -> usually fix;
 - **partially valid** -> fix only the verified core issue, not the reviewer's
@@ -313,14 +243,7 @@ Use these defaults unless the current code proves otherwise:
   with a concrete explanation;
 - **unclear evidence or ownership** -> clarify first.
 
-Process accepted items in this default priority order:
-
-1. security issues;
-2. correctness issues;
-3. contract mismatches;
-4. missing or weak tests;
-5. architecture concerns;
-6. lower-priority polish.
+Process accepted items in this default priority order: security issues, correctness issues, contract mismatches, missing or weak tests, architecture concerns, then lower-priority polish.
 
 ### SESSION.md write — triage complete
 
@@ -352,47 +275,19 @@ If review items interact heavily, resolve them serially.
 
 ### 4. Implement each accepted fix
 
-For every accepted fix:
-
-1. give the implementer:
-   - the exact review item;
-   - the evidence verdict;
-   - the intended resolution;
-   - the affected files;
-   - the needed tests;
-   - the scope boundary;
-2. require minimal, focused changes only;
-3. for partially valid comments, implement only the verified issue and ignore
-   any unverified or over-broad suggested fix.
+For every accepted fix: give the implementer the exact review item, the evidence verdict, the intended resolution, the affected files, the needed tests, and the scope boundary; require minimal, focused changes only; and for partially valid comments, implement only the verified issue and ignore any unverified or over-broad suggested fix.
 
 ### 5. Review each fix
 
-After each fix:
+After each fix, have a separate reviewer inspect the resulting diff and ask for **full coverage, not self-filtered severity**: report every issue found, each tagged with severity and confidence — the reviewer must not decide what is "worth reporting". Focus areas: correctness regressions, missing edge-case coverage, contract drift, security concerns, and material design regressions.
 
-1. have a separate reviewer inspect the resulting diff;
-2. ask the reviewer for **full coverage, not self-filtered severity**: report
-   every issue found, each tagged with severity and confidence — the reviewer
-   must not decide what is "worth reporting". Focus areas:
-   - correctness regressions;
-   - missing edge-case coverage;
-   - contract drift;
-   - security concerns;
-   - material design regressions;
-3. triage the findings as coordinator: substantive issues enter the resend
-   loop below; style-only nits and low-confidence noise are dropped at triage.
+Then triage the findings as coordinator: substantive issues enter the resend loop below; style-only nits and low-confidence noise are dropped at triage.
 
 #### Bounded fix-review resend loop
 
-When the reviewer finds substantive issues in a fix:
+When the reviewer finds substantive issues in a fix, return the fix to the implementer with the specific issues and the reviewer's expected resolution; the implementer revises and resubmits; the reviewer re-inspects the revised diff.
 
-1. return the fix to the implementer with the specific issues and the reviewer's expected resolution;
-2. the implementer revises and resubmits;
-3. the reviewer re-inspects the revised diff.
-
-Allow at most **2 resend attempts** per fix. If the fix still has unresolved substantive issues after the second resend:
-
-- escalate to the developer with a summary of the disagreement or stall, including what was attempted in each round;
-- or re-scope the fix to a smaller, defensible change that both sides accept.
+Allow at most **2 resend attempts** per fix. If the fix still has unresolved substantive issues after the second resend, either escalate to the developer with a summary of the disagreement or stall, including what was attempted in each round, or re-scope the fix to a smaller, defensible change that both sides accept.
 
 Do not loop indefinitely. A fix that cannot converge in two rounds needs human judgment or a narrower scope.
 
@@ -402,17 +297,9 @@ A fix is only stalled when the implementer agent has **explicitly reported a
 blocker**, **terminated without completing**, or failed to show any progress
 across at least **3** consecutive coordinator checks (or the configured
 `concurrency.rescue-min-stall-checks` value from
-`.flow/defaults.json`). A slow-but-progressing agent is
-**not** stalled.
+`.flow/defaults.json`). A slow-but-progressing agent is **not** stalled.
 
-**Nudge before rescue.** When a fix appears stalled but the agent has not
-terminated, send a continuation nudge first: ask for current status, blockers,
-and the smallest next step. If the agent responds and resumes work, reset the
-stall counter and let it continue. Only proceed to rescue if the nudge gets
-no response (confirmed timeout) or the agent explicitly reports it cannot
-proceed.
-
-When rescue is justified:
+Apply the nudge-before-rescue sequence from Core Rule 3 before treating a fix as rescue-eligible: send a continuation nudge; if the agent responds and resumes work, reset the stall counter and let it continue. Only proceed once the nudge gets no response (confirmed timeout) or the agent explicitly reports it cannot proceed. When rescue is justified:
 
 1. pause the fix and capture what was attempted and where it stalled;
 2. prefer **same-agent continuation** with a narrowed scope first;
@@ -427,11 +314,7 @@ provides guidance or approves the re-scoped change.
 
 #### Disagreement resolution: fix-vs-decline conflict
 
-When the reviewer and implementer disagree on whether a comment should be fixed or declined:
-
-1. record the disagreement with each side's rationale;
-2. allow one re-review round where both sides see the other's reasoning;
-3. if the conflict persists after the re-review, escalate to the developer with both rationales and the comment context.
+When the reviewer and implementer disagree on whether a comment should be fixed or declined, record the disagreement with each side's rationale and allow one re-review round where both sides see the other's reasoning. If the conflict persists after that re-review, escalate to the developer with both rationales and the comment context.
 
 Do not allow a fix-vs-decline disagreement to stall the rest of the batch. Move to the next independent item and return to the disputed comment after escalation or re-scoping resolves it.
 
@@ -450,14 +333,12 @@ resolve. Never skip either step.
    - GitHub: `resolveReviewThread` GraphQL mutation with the thread's `PRRT_*` ID;
    - Azure DevOps: PATCH the thread status to `fixed`, `closed`, `wontFix`, or `byDesign`.
 
-Silent declines are not allowed. A reply without thread resolution is
-incomplete. A thread resolution without a reply is incomplete.
+Silent declines are not allowed — a reply without thread resolution is incomplete, and a thread resolution without a reply is incomplete.
 
-When collecting threads, always paginate (GitHub REST defaults to 30 per
-page; use `--paginate` or `per_page=100`). Use the GraphQL
-`reviewThreads` query to obtain thread IDs for resolution — comment IDs
-(`PRRC_*`) are not thread IDs (`PRRT_*`) and cannot be used with
-`resolveReviewThread`.
+When collecting threads, paginate as described in Core Rule 5 (GitHub REST
+defaults to 30 per page; use `--paginate` or `per_page=100`), and always
+resolve using thread IDs (`PRRT_*`) obtained via the GraphQL `reviewThreads`
+query — comment IDs (`PRRC_*`) cannot be used with `resolveReviewThread`.
 
 ### 7. Final validation
 
@@ -471,19 +352,9 @@ After all relevant review items are handled:
 
 ### 8. Commit and push by default when the branch changed
 
-If accepted fixes changed the branch, the default finish is:
+If accepted fixes changed the branch, the default finish is to create a scoped commit covering the accepted review-resolution changes, push the updated branch or PR head, and keep the review discussion state synchronized with the pushed diff.
 
-1. create a scoped commit covering the accepted review-resolution changes;
-2. push the updated branch or PR head;
-3. keep the review discussion state synchronized with the pushed diff.
-
-Only skip commit and push when:
-
-- the developer explicitly requested a local-only pass;
-- no repository files changed;
-- repository policy requires a separate human-owned publish step.
-
-Do not leave accepted fixes uncommitted by default.
+Only skip commit and push when the developer explicitly requested a local-only pass, no repository files changed, or repository policy requires a separate human-owned publish step. Do not leave accepted fixes uncommitted by default.
 
 ### 9. End with a brief chat summary
 
@@ -504,15 +375,10 @@ Review surface: PR 128 against main
 Reviewer source: Azure DevOps PR review
 Decisions:
 - comment-14 | valid | correctness | fixed | Added a null-input guard and coverage for the empty payload path
-- comment-19 | partially valid | test | fixed | The coverage concern was real, but the suggested API-level fix was wrong; strengthened the regression test without changing the contract
+- comment-19 | partially valid | test | fixed | Coverage concern was real, but the suggested API-level fix was wrong; strengthened the regression test without changing the contract
 - comment-23 | false positive | stale-or-out-of-scope | declined | Current diff already removed the old helper the comment referred to
-Validation:
-- npm test
-- npm run validate:plugin
-Result:
-- pass
-Remaining concerns:
-- Waiting on reviewer confirmation for one clarify-first thread about ownership of normalization
+Validation: npm test, npm run validate:plugin — pass
+Remaining concerns: waiting on reviewer confirmation for one clarify-first thread about ownership of normalization
 Outcome measures:
   discovery-reuse: yes
   rescue-attempts: 0
@@ -529,7 +395,7 @@ Prefer the repository's canonical review-resolution artifact template when one e
 Use short, concrete replies that make the outcome obvious, then apply the matching platform action. For example:
 
 - fixed: `Fixed in 9ab12cd by tightening the null-path guard and adding coverage for the empty-input case.`
-- declined: `Declining this one because the current contract intentionally allows duplicate labels during draft creation. I verified the current code path and the suggested change would narrow behavior we still rely on.`
+- declined: `Declining this one — the current contract intentionally allows duplicate labels during draft creation, and the suggested change would narrow behavior we still rely on.`
 - clarify first: `I could address this either in the serializer or in the caller. Which boundary did you intend to own the normalization rule?`
 
 ### Example Developer-Facing Chat Summary

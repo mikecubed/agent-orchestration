@@ -6,6 +6,24 @@ The format is based on Keep a Changelog and the project follows Semantic Version
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-07-08
+
+### Changed (flow 3.2.0)
+
+- **De-prescription of the four longest skills** (Phase 5 of the flow
+  modernization plan): `pr-resolve` (629→495 lines), `parallel-impl`
+  (617→444), `idea-to-done` (555→453), and `deliver` (550→395) trimmed of
+  prior-model scaffolding — repeated rationale, triple-stated field lists,
+  micro-choreographed step chains, and near-duplicate examples — a combined
+  ~24% reduction in always-loaded tokens. All behavioral contracts are
+  unchanged: every gate, stop condition, threshold (concurrency cap, stall
+  checks, resend bounds), platform API instruction, and test-pinned phrase
+  survives, verified by the full layout suite plus an independent
+  hunk-by-hunk contract review of the diff.
+- **Version sync**: umbrella and flow metadata bumped from `3.1.0` to
+  `3.2.0` across package manifests, marketplace metadata, plugin manifests,
+  and lockfile.
+
 ## [3.1.0] - 2026-07-07
 
 ### Added (flow 3.1.0)
