@@ -47,34 +47,15 @@ If any of those inputs are missing, stop and get them first.
 
 ## Default Roles
 
-Use separate roles for:
+Use separate roles for an **implementer** and a **reviewer**, and keep implementation and review judgment separate whenever possible.
 
-- an **implementer** model or agent;
-- a **reviewer** model or agent.
-
-Keep implementation and review separate whenever possible.
-
-In Claude Code, spawn each role via the Agent tool using the plugin's role agents: `flow:implementer` for tracks and `flow:reviewer` for review — the reviewer has read-only tools, so the implementation/review separation is structural. Use the built-in `Explore` agent (or `flow:scout`) for the discovery pass. Pass the implementer a scoped prompt with exact task, file, TDD constraints, and concise quality expectations such as reuse before copy, single-purpose abstractions, and low-complexity control flow. Pass the reviewer only the diff and the review criteria. Keep implementation and review judgment separate. In Copilot CLI, spawn generic per-role agents with the same packets and the models from the table below. The coordinator may share a factual brief that includes task boundaries, files, validation commands, and known dependencies. Do not share proposed conclusions, review verdicts, or implementation rationale across roles.
+In Claude Code, spawn each role via the Agent tool using the plugin's role agents: `flow:implementer` for tracks and `flow:reviewer` for review — the reviewer has read-only tools, so the implementation/review separation is structural. Use the built-in `Explore` agent (or `flow:scout`) for the discovery pass. Give the implementer a scoped prompt with the exact task, files, TDD constraints, and concise quality expectations such as reuse before copy, single-purpose abstractions, and low-complexity control flow. Give the reviewer only the diff and the review criteria. In Copilot CLI, spawn generic per-role agents with the same packets and the models from the table below. The coordinator may share a factual brief — task boundaries, files, validation commands, known dependencies — across roles, but never proposed conclusions, review verdicts, or implementation rationale.
 
 ### Escalation: Fleet / Agent Team Mode
 
-If the active runtime offers a higher-cost orchestration mode such as a Fleet command or Claude Code agent teams, treat it as an explicit escalation path rather than the default execution mode.
+Treat any higher-cost orchestration mode the runtime offers (a Fleet command, Claude Code agent teams) as an explicit, developer-approved escalation, not the default. Default to standard per-role agents. Escalate only when there are more than 2 clearly independent ready tracks, each track has enough local context that repeated handoffs would be inefficient, specialized sub-roles would materially improve throughput or review quality, and the developer confirms the extra token spend is worth it — explain the rationale and ask before switching.
 
-Default to standard per-role agents first. Before escalating, explain why the extra coordination would help and ask the developer whether they want the higher-cost mode.
-
-Escalate only when:
-
-1. there are more than 2 clearly independent ready tracks;
-2. each track has enough local context that repeated handoffs would be inefficient;
-3. specialized sub-roles would materially improve throughput or review quality;
-4. the developer confirms the extra token spend is worth it.
-
-When team mode is approved:
-
-- preserve the same role separation;
-- assign one clear owner per track;
-- keep reviewer authority independent from implementers;
-- fall back to standard agents if coordination overhead becomes noisy or ambiguous.
+When approved, preserve the same role separation, assign one clear owner per track, keep reviewer authority independent from implementers, and fall back to standard agents if coordination overhead becomes noisy or ambiguous.
 
 ### Model Selection
 
@@ -105,32 +86,15 @@ See `docs/model-selection.md` in this plugin for the full role matrix, per-role 
 
 ### 1. Only parallelize truly independent work
 
-Before launching tracks:
-
-1. read the current tasks and dependency notes;
-2. choose only tasks that are ready now;
-3. group work by clear ownership boundaries;
-4. serialize anything that touches the same tight code region, unstable contract, or unfinished prerequisite.
-
-If in doubt, serialize.
+Before launching tracks, read the current tasks and dependency notes, choose only tasks that are ready now, group work by clear ownership boundaries, and serialize anything that touches the same tight code region, unstable contract, or unfinished prerequisite. If in doubt, serialize.
 
 ### 2. TDD stays mandatory on every code-bearing track
 
-Each implementation track must:
-
-1. add or update failing tests first when behavior changes;
-2. implement only enough to make the tests pass;
-3. refactor while the tests remain green.
-
-Do not allow implementation-first drift just because work is parallel.
+Each implementation track must add or update failing tests first when behavior changes, implement only enough to make the tests pass, and refactor while the tests remain green. Do not allow implementation-first drift just because work is parallel.
 
 ### 3. Keep code quality explicit, not implied
 
-Each code-bearing track should bias toward:
-
-1. reuse before duplication (**DRY**);
-2. small, single-purpose units with clear responsibilities (**SOLID** where it fits);
-3. low-complexity control flow and explicit boundaries.
+Each code-bearing track should bias toward reuse before duplication (**DRY**), small single-purpose units with clear responsibilities (**SOLID** where it fits), and low-complexity control flow with explicit boundaries.
 
 If `ccc:conductor` is available in the current session, use it as
 an advisory quality pass on reviewable track diffs or on the integrated feature
@@ -149,11 +113,9 @@ and launch them as running tracks complete and free a slot. Do not launch all
 tracks at once and hope the runtime can handle it.
 
 Raise the cap above the default only when the developer explicitly requests it
-(e.g., "use at most 4 parallel tracks") **and** all of these hold:
-
-1. the track boundaries are obvious;
-2. the validation surface for each track is small;
-3. the final integrator can still review and merge each track deliberately.
+(e.g., "use at most 4 parallel tracks") **and** the track boundaries are
+obvious, the validation surface for each track is small, and the final
+integrator can still review and merge each track deliberately.
 
 Count every running implementer agent, including any rescue agent, against the
 cap. A rescue agent occupies a concurrency slot like any other agent.
@@ -203,6 +165,7 @@ If the workflow uses worktrees, branches, or other sandboxes (in Claude Code, us
    - owned task IDs;
    - owned files or modules;
    - validation commands;
+   - merge target;
    - track branch name;
    - external worktree path;
    - current state (`active`, `merged`, `abandoned`, `blocked`);
@@ -248,20 +211,7 @@ Persist the same fields in whatever task tracker, scratch file, or branch note t
 
 ### 1. Establish the implementation baseline
 
-Before launching tracks:
-
-1. read the relevant requirements, plan, tasks, and nearby code;
-2. identify the next ready tasks;
-3. confirm or create the integration **feature branch** and final review target;
-4. define track boundaries explicitly:
-   - track name;
-   - owned tasks;
-   - owned files;
-   - dependencies;
-   - validation commands;
-   - merge target;
-   - track branch name;
-   - external worktree path.
+Before launching tracks: read the relevant requirements, plan, tasks, and nearby code; identify the next ready tasks; confirm or create the integration **feature branch** and final review target; and define track boundaries explicitly using the field set in Core Rule 6 and the Example above.
 
 Default to a dedicated feature branch for the batch. Do not run the workflow on
 `main` or another shared long-lived branch unless the developer explicitly asked
@@ -269,25 +219,9 @@ for that exceptional path.
 
 ### 2. Run discovery (or skip it)
 
-Before delegating to expensive implementers or reviewers, run one lightweight discovery pass using the **scout** model to produce a **discovery brief**. The scout gathers factual context — relevant files, task boundaries, validation commands, dependencies, and open questions — so that downstream roles do not repeat the same exploration.
+Before delegating to expensive implementers or reviewers, run one lightweight discovery pass using the **scout** model to produce a **discovery brief** — factual context (relevant files, task boundaries, validation commands, dependencies, open questions) so downstream roles do not repeat the same exploration. Run the scout **once per batch or session**, not once per track; implementers and reviewers inherit only the slice of the brief they need. Use the discovery brief template from `docs/workflow-artifact-templates.md`.
 
-Run the scout **once per batch or session**, not once per track. Implementers and reviewers inherit only the slice of the brief they need.
-
-Use the discovery brief template from `docs/workflow-artifact-templates.md`:
-
-```text
-Task summary: <one-paragraph description of the work>
-Task shape: single-track | multi-track-batch | review-resolution-batch | large-diff-readiness
-Relevant files: <path>, <path>
-Task boundaries: <what is in scope and what is not>
-Validation commands: <command>, <command>
-Dependencies: <known dependencies or shared interfaces, if multi-track>
-Comparison baseline: <branch, commit, or PR reference, if review or readiness>
-Open questions: <questions requiring developer input, or none>
-Skip reason: <if discovery was skipped, why>
-```
-
-**Skip condition**: Skip the scout when the task is already narrow and fully scoped — one file, one well-defined bug fix, one known test failure, or one already-triaged review comment. When skipped, record the skip reason in the brief.
+**Skip condition**: skip the scout when the task is already narrow and fully scoped — one file, one well-defined bug fix, one known test failure, or one already-triaged review comment. When skipped, record the skip reason in the brief.
 
 ### 3. Pre-flight gate (parallel tracks only)
 
@@ -305,35 +239,11 @@ Before launching any agents, verify:
 
 For each track:
 
-1. choose the execution mode:
-   - standard scoped agents by default;
-   - Fleet or agent-team mode only for explicitly approved, high-leverage tracks;
+1. choose the execution mode — standard scoped agents by default, Fleet or agent-team mode only for explicitly approved, high-leverage tracks;
 2. create or confirm the dedicated external worktree for this track (from the pre-flight gate above);
-3. create or update a durable track report using the template shape in `docs/workflow-artifact-templates.md`, initializing the known fields:
-    - track name;
-    - owned tasks;
-    - owned files;
-    - dependencies;
-    - validation commands;
-    - track branch;
-    - worktree path;
-    - current state;
-    - next action.
-4. provide the implementer with:
-    - exact task IDs;
-    - exact files or modules;
-    - worktree path to operate in;
-    - TDD expectations;
-    - concise quality expectations (DRY, SOLID where it fits, low cyclomatic complexity);
-    - reuse constraints;
-    - validation commands;
-    - instruction to stay within scope;
-5. require the track to report:
-    - files changed;
-    - tests added or updated;
-    - validation performed;
-    - uncertainties or blockers;
-    - commit SHA when the track branch reaches a reviewable checkpoint.
+3. create or update a durable track report using the template in `docs/workflow-artifact-templates.md`, initializing every field the template defines (see Core Rule 6 and the Example above for the field set);
+4. provide the implementer with exact task IDs, exact files or modules, the worktree path to operate in, TDD expectations, concise quality expectations (DRY, SOLID where it fits, low cyclomatic complexity), reuse constraints, validation commands, and an instruction to stay within scope;
+5. require the track to report files changed, tests added or updated, validation performed, uncertainties or blockers, and the commit SHA when the track branch reaches a reviewable checkpoint.
 
 Track implementers should commit their scoped work on their track branch when a
 track reaches a clean, reviewable state. Do not leave completed track work
@@ -341,10 +251,7 @@ uncommitted inside a worktree by default.
 
 ### 5. Coordinator progress and rescue policy
 
-After launching tracks, the coordinator monitors each track through a bounded
-lifecycle of progress checks. This policy prevents silent stalls, preserves
-partial work, and — critically — avoids wasteful duplicate or premature rescue
-agents that compound rate-limit pressure.
+After launching tracks, the coordinator monitors each track through a bounded lifecycle of progress checks (soft budget → progress check → stall suspected → continuation nudge → rescue → hard budget → stopped). This lifecycle exists to enforce the never-rescue-while-running invariant from Core Rule 5 without letting a track go silently unmanaged.
 
 Read the minimum stall-check threshold from
 `.flow/defaults.json` → `concurrency.rescue-min-stall-checks`
@@ -365,53 +272,11 @@ identically in both runtimes.
 **Budget transitions**
 
 1. **Soft budget** — the coordinator sets an expected completion window for each track based on task size. The window is advisory only; soft-budget expiry is **not** by itself a rescue trigger and **not** evidence of a stall.
-2. **Progress visible** — a track is considered active when any of these
-   indicators advance between checks:
-   - files modified since last check;
-   - tests added or updated;
-   - validation running or recently completed;
-   - partial results returned to the coordinator.
-   If at least one indicator has advanced, the track is **not stalled**. Keep
-   the current agent running in the same worktree and scope. Do not nudge,
-   rescue, or intervene.
-3. **Stall suspected** — treat a track as **potentially** stalled only when
-   **all** of the following hold:
-   - no meaningful progress is visible across at least **3** consecutive
-     coordinator checks (or the configured `rescue-min-stall-checks` value);
-   - the agent has not returned a final result, an explicit blocker, or a
-     partial checkpoint in that window.
-   A single missed check or a slow-but-progressing agent is **not** stall
-   evidence.
-4. **Continuation nudge** — when stall is suspected but the original agent
-   has **not** terminated or reported a blocker:
-   - send the agent a targeted status query: "report current progress,
-     blockers, and the smallest next step you can complete";
-   - wait for the agent to respond before taking any further action;
-   - if the agent responds and resumes work, **reset the stall counter** and
-     return to step 2;
-   - if the agent responds with an explicit blocker, proceed to step 5;
-   - if the agent does not respond (timeout or crash confirmed by the
-     runtime), proceed to step 6.
-   **Do not skip the nudge.** A nudge is cheaper than a rescue and resolves
-   most apparent stalls.
-5. **Blocker-based rescue** — the agent has explicitly reported that it
-   cannot proceed. The coordinator enters rescue:
-   - prefer same-agent continuation in the same worktree and scope first;
-   - narrow scope only when the agent's report proves the original scope
-     cannot finish safely;
-   - do **not** spawn a second rescue agent or duplicate the track by default;
-   - if same-agent continuation does not restore progress, **escalate to the
-     developer** or stop the track with partial results;
-   - only spawn a separate replacement agent when the original agent has
-     terminated and its context is irrecoverable (see Core Rule 5).
-6. **Terminated-agent rescue** — the original agent has crashed, timed out,
-   or been confirmed terminated by the runtime. Only in this case may the
-   coordinator spawn a replacement agent:
-   - the replacement **counts against the concurrency cap** (Core Rule 4);
-   - scope the replacement to the remaining unfinished work only;
-   - pass partial results from the original agent to the replacement;
-   - allow at most **1** replacement attempt per track. If the replacement
-     also fails, escalate to the developer.
+2. **Progress visible** — a track is active when any of these indicators advance between checks: files modified since last check, tests added or updated, validation running or recently completed, or partial results returned to the coordinator. If at least one indicator has advanced, the track is **not stalled** — keep the current agent running in the same worktree and scope; do not nudge, rescue, or intervene.
+3. **Stall suspected** — treat a track as **potentially** stalled only when **all** of the following hold: no meaningful progress is visible across at least **3** consecutive coordinator checks (or the configured `rescue-min-stall-checks` value), and the agent has not returned a final result, an explicit blocker, or a partial checkpoint in that window. A single missed check or a slow-but-progressing agent is **not** stall evidence.
+4. **Continuation nudge** — when stall is suspected but the original agent has **not** terminated or reported a blocker, send it a targeted status query ("report current progress, blockers, and the smallest next step you can complete") and wait for a response before taking further action. If the agent responds and resumes work, **reset the stall counter** and return to step 2; if it responds with an explicit blocker, proceed to step 5; if it does not respond (timeout or crash confirmed by the runtime), proceed to step 6. **Do not skip the nudge** — it is cheaper than a rescue and resolves most apparent stalls.
+5. **Blocker-based rescue** — the agent has explicitly reported that it cannot proceed. The coordinator enters rescue: prefer same-agent continuation in the same worktree and scope first, narrowing scope only when the agent's report proves the original scope cannot finish safely; do **not** spawn a second rescue agent or duplicate the track by default. If same-agent continuation does not restore progress, **escalate to the developer** or stop the track with partial results. Only spawn a separate replacement agent when the original agent has terminated and its context is irrecoverable (see Core Rule 5).
+6. **Terminated-agent rescue** — the original agent has crashed, timed out, or been confirmed terminated by the runtime. Only in this case may the coordinator spawn a replacement agent: the replacement **counts against the concurrency cap** (Core Rule 4); scope it to the remaining unfinished work only; pass partial results from the original agent to the replacement; and allow at most **1** replacement attempt per track — if the replacement also fails, escalate to the developer.
 7. **Hard budget** — the coordinator defines a maximum total effort per track
    measured in delegation rounds, not wall time. Reaching hard budget
    triggers escalation or stop; it does **not** automatically create a
@@ -433,11 +298,8 @@ After a track finishes:
    with severity (blocker / major / minor / nit) and confidence. Reviewers
    must not decide what is "worth reporting"; current-generation models follow
    severity filters literally and silently drop real findings. Focus areas:
-   - correctness bugs;
-   - contract drift;
-   - missing tests;
-   - boundary violations;
-   - duplication that materially matters;
+   correctness bugs, contract drift, missing tests, boundary violations, and
+   duplication that materially matters;
 3. triage the findings as coordinator: act on substantive issues; discard
    style-only nits and low-confidence noise. Filtering happens at triage, not
    in the reviewer's report.
@@ -453,12 +315,7 @@ Update the track report after review so it records the current state, validation
 
 If the reviewer finds real issues:
 
-1. send the issues back to the implementer as a **targeted resend** containing:
-   - unresolved issue IDs from the review;
-   - constrained scope limited to the flagged issues;
-   - acceptance criteria the resend must satisfy;
-   - validation commands to rerun;
-   - escalation condition: if the same issue recurs after one bounded resend, escalate to the coordinator for rescue or developer input.
+1. send the issues back to the implementer as a **targeted resend** containing unresolved issue IDs from the review, constrained scope limited to the flagged issues, acceptance criteria the resend must satisfy, validation commands to rerun, and an escalation condition: if the same issue recurs after one bounded resend, escalate to the coordinator for rescue or developer input;
 2. rerun targeted validation on the resend result;
 3. re-review only if the changes were substantial.
 
@@ -479,31 +336,13 @@ When a resend or rescue occurs, update the track report's state, revision rounds
 
 ### 8. Integrate tracks carefully
 
-When tracks are ready:
-
-1. merge them into the integration branch one at a time;
-2. resolve cross-track conflicts explicitly;
-3. run targeted integration validation after risky merges;
-4. stop and reconcile immediately if two tracks drifted on a shared interface;
-5. commit the integration feature branch as coherent milestones when merges are
-   complete or when a stable integrated checkpoint is reached;
-6. push the integration feature branch as work is completed rather than leaving
-   the publish step implicit.
+When tracks are ready: merge them into the integration branch one at a time, resolving cross-track conflicts explicitly; run targeted integration validation after risky merges, and stop to reconcile immediately if two tracks drifted on a shared interface; commit the integration feature branch as coherent milestones as merges complete or a stable checkpoint is reached; and push the integration feature branch as work is completed rather than leaving the publish step implicit.
 
 After merge, update each track report to reflect the final track state (`merged`, `abandoned`, `blocked`, or retained for later work).
 
 ### 9. Final validation, publication, and cleanup
 
-After all track work is integrated:
-
-1. verify the integrated behavior is coherent;
-2. run the repository's real quality gates;
-3. invoke `/flow:pr-ready` on the stable integrated diff;
-4. invoke `/flow:pr-publish` on the integration
-   feature branch to commit (if needed), push, and create or update the PR by
-   default;
-5. retire clean temporary work surfaces;
-6. keep any retained work surface only with an explicit reason.
+After all track work is integrated: verify the integrated behavior is coherent, run the repository's real quality gates, invoke `/flow:pr-ready` on the stable integrated diff, and invoke `/flow:pr-publish` on the integration feature branch to commit (if needed), push, and create or update the PR by default. Retire clean temporary work surfaces; keep any retained work surface only with an explicit reason.
 
 Only skip PR publication when:
 
@@ -513,19 +352,7 @@ Only skip PR publication when:
 
 ### 10. Record the batch outcome
 
-Before stopping, publish one durable batch summary that includes:
-
-1. merged tracks;
-2. retained or abandoned tracks;
-3. validations run;
-4. unresolved follow-ups;
-5. integration branch status (committed / pushed);
-6. PR publication status (created / updated / skipped with reason);
-7. workflow outcome measures using the template from `docs/workflow-artifact-templates.md`:
-    - `discovery-reuse` — whether the discovery brief was reused by downstream tracks;
-    - `rescue-attempts` — total rescue attempts across all tracks;
-    - `abandonment-events` — tracks abandoned without resolution;
-    - `re-review-loops` — per-track count of extra revision cycles beyond the initial review.
+Before stopping, publish one durable batch summary covering merged tracks, retained or abandoned tracks, validations run, unresolved follow-ups, integration branch status (committed / pushed), PR publication status (created / updated / skipped with reason), and the workflow outcome measures fields defined in `docs/workflow-artifact-templates.md` (`discovery-reuse`, `rescue-attempts`, `abandonment-events`, `re-review-loops`).
 
 "Durable" means written to a repository-appropriate sink using the template shape from `docs/workflow-artifact-templates.md` — for example, a PR description, a committed document, an issue comment, or a task tracker entry. In this repository, committed workflow artifacts live under `docs/`; other repositories may use a different durable sink. The batch summary MUST be produced; chat-only memory is not sufficient.
 

@@ -8,16 +8,16 @@ description: Carry clarified work across planning entry, delivery, review, readi
 ## Purpose
 
 Use this skill as the opt-in top-level conductor when a developer wants one
-workflow to carry clarified work across the major existing phases of the
-engineering loop, including post-publish merge-aware closeout.
+workflow to carry clarified work across planning, delivery, review, readiness,
+publication, and post-publish merge-aware closeout.
 
-This skill is a thin coordinator. It owns sequencing, progression mode, durable
-workflow-state updates, post-publish closeout decisions, and clear stop
-boundaries. It does **not** replace ideation, planning, delivery, review,
-readiness, publication, release, or knowledge workflows.
+This skill is a thin coordinator: it owns sequencing, progression mode, durable
+workflow-state updates, and stop boundaries. It does **not** replace ideation,
+planning, delivery, review, readiness, publication, release, or knowledge
+workflows.
 
 Persistent team, squad, or fleet-style long-lived orchestration is out of scope
-for this skill. Use a separate orchestration layer if persistent coordination is
+for this skill; use a separate orchestration layer if persistent coordination is
 needed.
 
 ## When to Use It
@@ -33,9 +33,8 @@ Activate when the developer asks for things like:
 - "continue closeout after the PR was published or merged"
 
 Use this skill only when the work is already clarified enough to choose an entry
-path safely. If the request is still exploratory and no bounded direction exists,
-start with `/flow:brainstorm` or stop for
-clarification.
+path safely. If the request is still exploratory and no bounded direction
+exists, start with `/flow:brainstorm` or stop for clarification.
 
 Do **not** use this skill when:
 
@@ -54,24 +53,20 @@ Before you start, identify:
 - the repository's validation commands and quality gates;
 - the latest factual brief, shared context facts, or discovery artifact;
 - whether planning already produced a durable artifact worth trusting;
-- whether shared workflow defaults exist at
-  `.flow/defaults.json` (see
-  `docs/workflow-defaults-contract.md`);
+- whether shared workflow defaults exist at `.flow/defaults.json`
+  (see `docs/workflow-defaults-contract.md`);
 - whether durable workflow state exists at `.flow/state.json`
-  (see `docs/workflow-state-contract.md`);
-- the latest trusted durable artifacts referenced by the state file, if any;
-- whether the recorded workflow owner, workspace branch/target, and current tree
-  still match the lifecycle that is being resumed;
-- whether a downstream publish step should stop for human confirmation because
-  `automation.stop-for-human` or local policy requires it;
-- whether readiness or publish evidence still describes the exact tree that would
-  continue or be published;
+  (see `docs/workflow-state-contract.md`), and the trusted durable artifacts it
+  references;
+- whether the recorded workflow owner, workspace branch/target, and current
+  tree still match the lifecycle being resumed;
+- whether any downstream publish, merge, release-approval, or deployment step
+  must stop for human confirmation under `automation.stop-for-human` or local
+  policy;
+- whether trusted readiness, publish, merge, and release evidence still
+  describes the exact tree or lifecycle now being continued or closed out;
 - whether the repository should be treated as release-aware or
   non-release-aware for this lifecycle;
-- whether trusted publish, merge, and release evidence still describes the exact
-  lifecycle being closed out;
-- whether merge monitoring, release approval, deployment, or other
-  policy-gated closeout steps must stop for human confirmation;
 - whether a durable knowledge sink is available if optional
   `knowledge-save` capture is recommended.
 
@@ -90,20 +85,12 @@ If any required input is missing, stop and get it first. Do not guess.
 
 ### 1. Build the conductor brief and verify the upstream contracts
 
-Before sequencing work, verify the current run still sits on the expected
-foundation:
-
-1. confirm the `1.6.0` shared defaults and durable workflow-state contracts are
-   the active lifecycle contracts for defaults and state;
-2. confirm the `1.7.0` direct-execution handoff/report contract is the direct
-   delivery output the conductor will rely on after `deliver`;
-3. create or reuse one factual brief that captures:
-   - the task summary;
-   - the ready entry artifacts;
-   - validation commands;
-   - scope boundaries;
-   - known dependencies;
-   - the current branch or comparison baseline.
+Before sequencing work, confirm the run still sits on the expected foundation:
+the `1.6.0` shared defaults and durable workflow-state contracts, and the
+`1.7.0` direct-execution handoff/report contract that `deliver` produces. Then
+create or reuse one factual brief covering the task summary, ready entry
+artifacts, validation commands, scope boundaries, known dependencies, and the
+current branch or comparison baseline.
 
 #### Continuation entry contract
 
@@ -138,10 +125,9 @@ Reject unsafe continuation when any of the following is true:
 
 If the direct-execution handoff or durable-state contract is absent, stale,
 ambiguous, or contradicted by newer local work, rescue before continuation:
-
-1. narrow the scope to the trusted surfaces;
-2. regenerate the needed factual brief or artifact reference;
-3. if trust still cannot be re-established, stop and surface the exact gap.
+narrow the scope to the trusted surfaces, regenerate the needed factual brief
+or artifact reference, and if trust still cannot be re-established, stop and
+surface the exact gap.
 
 ### 2. Resolve progression mode
 
@@ -164,15 +150,13 @@ Record the resolved mode in the durable state and in the conductor summary.
 
 ### 3. Resolve fresh entry vs. continuation
 
-Fresh entry and continuation use the same conductor, but they do not start from
-the same trust boundary:
-
-1. **Fresh entry** — no trusted conductor-owned lifecycle state exists yet, so
-   the conductor chooses the best specialist entry path from the clarified
-   request and available planning artifacts.
-2. **Continuation** — trusted lifecycle state already exists, so the conductor
-   must first identify the next-ready outcome from durable evidence before
-   routing anywhere else.
+Fresh entry and continuation use the same conductor but start from different
+trust boundaries. **Fresh entry** — no trusted conductor-owned lifecycle state
+exists yet, so the conductor chooses the best specialist entry path from the
+clarified request and available planning artifacts. **Continuation** — trusted
+lifecycle state already exists, so the conductor must first identify the
+next-ready outcome from durable evidence, using the matrix below, before
+routing anywhere else.
 
 #### Next-ready decision matrix
 
@@ -203,16 +187,12 @@ stale gate.
 
 ### 4. Choose the entry path or resumed specialist
 
-The conductor owns lifecycle sequencing, but it must still route into the right
-specialist workflow:
-
-1. **Ideation entry** — use `/flow:brainstorm` only
-   when the request is still exploratory or trade-off shaped.
-2. **Planning entry** — use `/flow:plan`
-   when there is no accepted plan, no durable planning artifact, or no trusted
-   task breakdown yet.
-3. **Delivery entry** — use `/flow:deliver`
-   only when the work is already clarified, planned enough, and execution-ready.
+The conductor owns lifecycle sequencing, but a fresh entry still routes into
+exactly one specialist workflow: `/flow:brainstorm`
+when the request is still exploratory or trade-off shaped; `/flow:plan`
+when there is no accepted plan, durable planning artifact, or trusted task
+breakdown yet; otherwise `/flow:deliver` once the
+work is clarified, planned enough, and execution-ready.
 
 Manual entry into any specialist workflow remains valid. The conductor is an
 opt-in convenience layer, not a replacement for those entry points.
@@ -256,25 +236,21 @@ workflows must not silently overwrite conductor-owned state.
 
 #### Optional refresh routing
 
-After knowledge capture completes — or when the conductor observes stale,
-duplicate, or conflicting knowledge artifacts during closeout — the conductor
-may recommend or route into `/flow:knowledge-refresh` as the
-next-ready specialist step. Refresh remains optional: it never replaces the
-current lifecycle owner and never prevents the conductor from recording
+After knowledge capture completes, or when the conductor observes stale,
+duplicate, or conflicting knowledge during closeout, it may recommend or route
+into `/flow:knowledge-refresh` as the next-ready
+specialist step. Refresh remains optional: it never replaces the current
+lifecycle owner and never prevents the conductor from recording
 `closeout-partial` when the developer intentionally defers it.
 
-When recommending refresh:
-
-- note the triggering signal (e.g., duplicate prior learnings surfaced during
-  planning, stale knowledge discovered during review, or a significant
-  completion event);
-- suggest `manual` or `guided` mode unless the developer has already expressed
-  a progression preference;
-- if the active mode is `guided` or `auto` and no human-stop boundary applies,
-  the conductor may route directly into `knowledge-refresh`; otherwise it should
-  recommend refresh explicitly;
-- do not transfer lifecycle ownership to refresh — the conductor closes the
-  current lifecycle, and refresh starts a new one if invoked.
+When recommending refresh: note the triggering signal (e.g., duplicate prior
+learnings, stale knowledge found during review, or a significant completion
+event); suggest `manual` or `guided` mode unless the developer already expressed
+a progression preference; route directly into `knowledge-refresh` only when the
+active mode is `guided` or `auto` and no human-stop boundary applies, otherwise
+recommend it explicitly; and never transfer lifecycle ownership to
+refresh — the conductor closes the current lifecycle, and refresh starts a new
+one if invoked.
 
 Every write must include the required workflow-state fields from
 `docs/workflow-state-contract.md`: schema-version, workflow, updated-at, status,
@@ -314,9 +290,9 @@ Coordinator rules:
    alone; re-enter closeout through `closeout-assessing` and pick exactly one
    next-ready closeout outcome from trusted evidence.
 5. Route to `/flow:release` only after merge is
-   confirmed and only when the repository is release-aware for the current
-   lifecycle. Release approval, deployment, or policy gates remain hard
-   stop-for-human boundaries.
+   confirmed in a release-aware repository; skip straight to knowledge or
+   completion steps in a non-release-aware repository. Release approval,
+   deployment, or policy gates remain hard stop-for-human boundaries.
 6. Treat `/flow:knowledge-save` as conditional and
    advisory, never mandatory.
 7. Treat `/flow:knowledge-refresh` as optional. Recommend it
@@ -325,24 +301,19 @@ Coordinator rules:
 
 ### 7. Produce durable completion and conductor summaries
 
-At workflow completion — or at any hard stop that leaves a durable handoff —
-emit one durable conductor summary using the `Conductor lifecycle summary`
-template in `docs/workflow-artifact-templates.md`.
+At completion, or at any hard stop that leaves a durable handoff, emit one
+durable conductor summary using the `Conductor lifecycle summary` template in
+`docs/workflow-artifact-templates.md`. When closeout reaches
+`closeout-summarizing`, also emit one durable completion summary using the
+`Completion summary` template in the same file.
 
-When closeout reaches `closeout-summarizing`, also emit one durable completion
-summary using the `Completion summary` template in
-`docs/workflow-artifact-templates.md`.
-
-Because the shared defaults contract does not yet define dedicated conductor or
-completion-summary sinks, use repository-appropriate durable sinks. For local
-durable artifacts in this repository, prefer
-`.flow/artifacts/conductor-summary-<topic>.md` and
-`.flow/artifacts/completion-summary-<topic>.md`. If another
-durable sink is more appropriate, preserve the same field structure.
-
-The conductor summary should point at the final
-`.flow/state.json` snapshot and any completion summary rather
-than duplicating the full state contract inline.
+The shared defaults contract does not yet define dedicated conductor or
+completion-summary sinks, so use repository-appropriate durable sinks —
+prefer `.flow/artifacts/conductor-summary-<topic>.md` and
+`.flow/artifacts/completion-summary-<topic>.md` locally, or an equivalent
+structure elsewhere with the same field shape. Point the conductor summary at
+the final `.flow/state.json` snapshot and any completion summary rather than
+duplicating the state contract inline.
 
 ## Required Gates
 
@@ -420,23 +391,17 @@ Coordinator:
   Shared defaults: automation.progression=guided, stop-for-human=[publish, merge, release]
   Durable state path: .flow/state.json
 
-  -> Skipping ideation: requirements are already bounded.
-  -> Skipping planning: accepted plan artifact already exists.
-  -> Delegating execution to /flow:deliver
-  -> Delivery returned a non-empty diff and direct-execution report.
-  -> Entering /flow:diff-review
-  -> No unresolved review findings remain.
-  -> Entering /flow:pr-ready
+  -> Skipping ideation and planning: requirements are bounded and an accepted
+     plan artifact already exists.
+  -> Delegating execution to /flow:deliver, then
+     entering /flow:diff-review and
+     /flow:pr-ready in turn
   -> Readiness verdict: ready
   -> Stopping before publish because stop-for-human includes publish.
 
-  Durable state updated at:
-    - entry-confirmed
-    - planning-skipped
-    - delivery-complete
-    - review-complete
-    - readiness-passed
-    - publish-waiting-human
+  Durable state updated at: entry-confirmed -> planning-skipped ->
+    delivery-complete -> review-complete -> readiness-passed ->
+    publish-waiting-human
 
   Durable conductor summary:
     .flow/artifacts/conductor-summary-pagination.md
@@ -445,23 +410,6 @@ Coordinator:
     Developer may now invoke /flow:pr-publish
     or re-run the conductor in a mode that still respects the same human-stop
     boundary.
-```
-
-### Guided continuation after review comments
-
-```text
-Developer: /flow:idea-to-done resume this
-lifecycle in guided mode after review comments landed
-
-Coordinator:
-  Continuation request: yes
-  Trusted state: status=active, current-phase=review-needs-resolution
-  Trusted artifacts: review report + delivery artifact
-  Next-ready outcome: review resolution
-
-  -> Reusing the same conductor instead of creating a new resume-only workflow
-  -> Routing to /flow:pr-resolve
-  -> After resolution, re-entering /flow:pr-ready
 ```
 
 ### Manual continuation after failed readiness
@@ -480,76 +428,27 @@ Coordinator:
   -> Recommended next specialist: /flow:deliver
 ```
 
-### Auto continuation when publish still needs human action
+### Auto closeout after merge: release-aware vs. non-release-aware repository
 
 ```text
-Developer: /flow:idea-to-done resume in auto
-mode
+Coordinator (release-aware repository):
+  Trusted state: status=active, current-phase=published, mode=auto
+  Trusted artifacts: publish summary + merged PR + release handoff note
 
-Coordinator:
-  Trusted state: status=blocked, current-phase=publish-waiting-human
-  Trusted artifacts: readiness report for the exact publishable tree
-  Next-ready outcome: publication
-
-  -> Auto mode may continue through safe boundaries, but publish remains a hard
-     human-stop boundary
-  -> Stopping and surfacing the required human action instead of silently
-     publishing
-```
-
-### Guided closeout when published but not merged
-
-```text
-Developer: /flow:idea-to-done continue closeout
-in guided mode after the PR was published but not merged
-
-Coordinator:
-  Trusted state: status=active, current-phase=published
-  Trusted artifacts: publish summary + open PR reference
-  Next-ready outcome: merge monitoring
-
-  -> Writing closeout-assessing after trust is re-established
-  -> Writing merge-monitoring because the branch is published but not merged
-  -> Stopping with the exact monitoring action instead of skipping straight to
-     release or knowledge work
-```
-
-### Auto closeout after merge in a release-aware repository
-
-```text
-Developer: /flow:idea-to-done continue closeout
-in auto mode after merge in a release-aware repository
-
-Coordinator:
-  Trusted state: status=active, current-phase=published
-  Trusted artifacts: publish summary + merged PR reference + release handoff note
-  Repository mode: release-aware
-  Next-ready outcome: release-closeout
-
-  -> Writing merge-complete after merge evidence is confirmed
-  -> Writing release-entry because release is the next-ready
-     specialist workflow
+  -> Writing merge-complete, then release-entry
   -> Routing to /flow:release unless a release
      approval or deployment gate forces release-blocked first
-```
+  -> Auto mode continues through safe boundaries but halts at that
+     hard human-stop boundary instead of proceeding silently
 
-### Guided closeout after merge in a non-release-aware repository
-
-```text
-Developer: /flow:idea-to-done continue closeout
-in guided mode after merge in a non-release-aware repository
-
-Coordinator:
-  Trusted state: status=active, current-phase=published
+Coordinator (non-release-aware repository):
+  Trusted state: status=active, current-phase=published, mode=auto
   Trusted artifacts: publish summary + merged PR reference
-  Repository mode: non-release-aware
-  Next-ready outcome: knowledge capture
 
-  -> Writing merge-complete after merge evidence is confirmed
-  -> Skipping release-entry because this repository does not require
-     release-closeout for done
-  -> Routing to /flow:knowledge-save when a reusable
-     lesson is worth preserving
+  -> Writing merge-complete, then skipping release-entry because this
+     repository does not require release-closeout for done
+  -> Routing to /flow:knowledge-save when a
+     reusable lesson is worth preserving
   -> Writing closeout-summarizing and closeout-complete once the completion
      summary is emitted
 ```
