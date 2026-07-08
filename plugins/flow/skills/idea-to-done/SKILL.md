@@ -12,9 +12,9 @@ workflow to carry clarified work across planning, delivery, review, readiness,
 publication, and post-publish merge-aware closeout.
 
 This skill is a thin coordinator: it owns sequencing, progression mode, durable
-workflow-state updates, and stop boundaries. It does **not** replace ideation,
-planning, delivery, review, readiness, publication, release, or knowledge
-workflows.
+workflow-state updates, post-publish closeout decisions, and stop boundaries. It
+does **not** replace ideation, planning, delivery, review, readiness,
+publication, release, or knowledge workflows.
 
 Persistent team, squad, or fleet-style long-lived orchestration is out of scope
 for this skill; use a separate orchestration layer if persistent coordination is

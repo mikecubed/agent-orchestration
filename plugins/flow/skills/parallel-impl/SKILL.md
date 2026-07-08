@@ -200,6 +200,7 @@ Tasks: task-12, task-14
 Files: src/api/validators.js, test/api/validators.test.js
 Dependencies: task-11 done
 Validation: npm test -- test/api/validators.test.js
+Merge target: feat/api-hardening
 Track branch: wt/api-validation
 Worktree path: ../my-app-wt-api-validation
 State: active
