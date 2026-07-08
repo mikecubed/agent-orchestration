@@ -305,6 +305,8 @@ template in the same document.
 - `plugin.json` — Copilot manifest
 - `.claude-plugin/plugin.json` — Claude manifest
 - `skills/*/SKILL.md` — shared skill definitions
+- `agents/*.md` — SDD workflow agents plus role agents (`scout`, `implementer`, `reviewer`, `synthesizer`) with per-role model tiers and tool policies; the reviewer is read-only so implementation/review separation stays structural
+- `docs/model-selection.md` — canonical role/model-tier matrix, effort guidance, and the premium-tier (Fable) opt-in policy
 - `docs/models-config-template.md` — model override examples
 - `docs/workflow-artifact-templates.md` — durable artifact templates
 - `docs/workflow-defaults-contract.md` — shared defaults contract

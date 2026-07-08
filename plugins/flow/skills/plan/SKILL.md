@@ -47,6 +47,8 @@ Use separate roles for:
 
 All roles may receive the discovery brief as factual context — file lists, task boundaries, validation commands, and known dependencies. Do not pass one role's conclusions or assessments to another; the reviewer must form an independent judgment from the plan artifact itself.
 
+In Claude Code, run the scout on the built-in `Explore` agent (or the plugin's `flow:scout`), the planner on an agent at the planner tier from the table below, and the reviewer on the plugin's `flow:reviewer` agent (read-only tools). In Copilot CLI, spawn generic per-role agents with the models from the table below.
+
 ### Model Selection
 
 Resolve the active model for each role using this priority chain:
@@ -60,29 +62,20 @@ Resolve the active model for each role using this priority chain:
 2. **Session cache** — if models were already confirmed earlier in this session,
    reuse them without asking again.
 3. **Baked-in defaults** — if neither config file nor session cache exists, use
-   the defaults below silently without prompting. Create project model config
+   the tier defaults below silently without prompting. Create project model config
    only when the developer wants persistent overrides.
 
-#### Config file format
+#### Default model tiers
 
-```yaml
-planner: <model-name>
-reviewer: <model-name>
-scout: <model-name>
-```
+Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`) — aliases are the only values it accepts, so Claude Code always runs the tier's latest model. Pinning an exact model version via `models.yaml` is a Copilot CLI capability (`.copilot/models.yaml` only).
 
-See `docs/models-config-template.md` for ready-to-copy runtime templates.
+| Role     | Claude Code                          | Copilot CLI                      | Effort |
+|----------|--------------------------------------|----------------------------------|--------|
+| Planner  | `opus` (latest Opus)                 | latest Claude Opus               | high   |
+| Reviewer | `opus` (latest Opus)                 | latest GPT or latest Claude Opus | high   |
+| Scout    | built-in `Explore` agent, or `haiku` | latest Claude Haiku              | low    |
 
-#### Default models
-
-| Runtime       | Role    | Default model      |
-|---------------|---------|--------------------|
-| Copilot CLI   | Planner | `claude-opus-4.7`  |
-| Copilot CLI   | Reviewer| `gpt-5.4`          |
-| Copilot CLI   | Scout   | `claude-haiku-4.5` |
-| Claude Code   | Planner | `claude-opus-4.7`  |
-| Claude Code   | Reviewer| `claude-opus-4.7`  |
-| Claude Code   | Scout   | `claude-haiku-4.5` |
+See `docs/model-selection.md` in this plugin for the full role matrix, per-role effort guidance, and the premium-tier (Fable) opt-in policy, and `docs/models-config-template.md` for ready-to-copy config templates.
 
 ## Core Rules
 
@@ -173,6 +166,8 @@ Based on the brief, the planner chooses one of these modes:
 
 Record the chosen mode and rationale in the planning artifact.
 
+For unusually complex planning — multi-system decomposition, high-ambiguity feature shaping — the coordinator may offer to run the planner on the premium tier (`fable` in Claude Code), stating the cost tradeoff when offering. Proceed only on explicit developer confirmation in this session or a `planner: fable` entry in `models.yaml`; never escalate to the premium tier silently. See `docs/model-selection.md` for the policy.
+
 ### SESSION.md write — requirements confirmed
 
 At this gate (after the planning mode is chosen and scope is confirmed), write
@@ -211,13 +206,15 @@ If using **fallback planning**, produce the same information directly without SD
 
 ### 4. Review the plan
 
-Send the plan artifact to a separate reviewer and ask for only substantive issues:
+Send the plan artifact to a separate reviewer. Ask for **full coverage, not self-filtered severity**: every issue found, each tagged with severity and confidence — the reviewer must not decide what is "worth reporting". Focus areas:
 
 - scope drift;
 - missing constraints;
 - weak dependency ordering;
 - missing validation strategy;
 - unclear handoff to execution.
+
+Triage the findings as coordinator: act on substantive planning issues; discard low-confidence noise and style-only notes.
 
 #### Bounded review resend loop
 

@@ -124,6 +124,7 @@ Structured checker: <tool or none>
 Current state: scanning | fixing | re-checking | done
 Blockers:
 - <blocker, or none>
+Blocker verification: <run (N confirmed, M refuted) / skipped>
 Fix-now:
 - <fix-now item, or none>
 Follow-ups:

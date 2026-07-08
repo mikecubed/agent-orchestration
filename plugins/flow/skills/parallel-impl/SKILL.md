@@ -54,7 +54,7 @@ Use separate roles for:
 
 Keep implementation and review separate whenever possible.
 
-In Claude Code, spawn each role as a separate agent using the Agent tool. Pass the implementer a scoped prompt with exact task, file, TDD constraints, and concise quality expectations such as reuse before copy, single-purpose abstractions, and low-complexity control flow. Pass the reviewer only the diff and the review criteria. Keep implementation and review judgment separate. The coordinator may share a factual brief that includes task boundaries, files, validation commands, and known dependencies. Do not share proposed conclusions, review verdicts, or implementation rationale across roles.
+In Claude Code, spawn each role via the Agent tool using the plugin's role agents: `flow:implementer` for tracks and `flow:reviewer` for review — the reviewer has read-only tools, so the implementation/review separation is structural. Use the built-in `Explore` agent (or `flow:scout`) for the discovery pass. Pass the implementer a scoped prompt with exact task, file, TDD constraints, and concise quality expectations such as reuse before copy, single-purpose abstractions, and low-complexity control flow. Pass the reviewer only the diff and the review criteria. Keep implementation and review judgment separate. In Copilot CLI, spawn generic per-role agents with the same packets and the models from the table below. The coordinator may share a factual brief that includes task boundaries, files, validation commands, and known dependencies. Do not share proposed conclusions, review verdicts, or implementation rationale across roles.
 
 ### Escalation: Fleet / Agent Team Mode
 
@@ -87,30 +87,19 @@ Resolve the active model for each role using this priority chain:
    These are plain YAML files (no markdown, no fenced blocks). Read the `implementer`, `reviewer`, and `scout` keys directly. If a key is absent, fall back to the baked-in default for that role — do not re-prompt for a key that is missing.
 
 2. **Session cache** — if models were already confirmed earlier in this session, reuse them without asking again.
-3. **Baked-in defaults** — if neither config file nor session cache exists, use the defaults below silently without prompting. Create project model config only when the developer wants persistent overrides.
+3. **Baked-in defaults** — if neither config file nor session cache exists, use the tier defaults below silently without prompting. Create project model config only when the developer wants persistent overrides.
 
-#### Config file format
+#### Default model tiers
 
-The config files are plain YAML (not markdown). Create the file for the active runtime and set only the keys you want to override — absent keys fall back to the baked-in defaults. The keys for this skill are:
+Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`) — aliases are the only values it accepts, so Claude Code always runs the tier's latest model. Pinning an exact model version via `models.yaml` is a Copilot CLI capability (`.copilot/models.yaml` only).
 
-```yaml
-implementer: <model-name>
-reviewer: <model-name>
-scout: <model-name>
-```
+| Role        | Claude Code                          | Copilot CLI                      | Effort |
+|-------------|--------------------------------------|----------------------------------|--------|
+| Implementer | `sonnet` (latest Sonnet)             | latest Claude Sonnet             | high   |
+| Reviewer    | `opus` (latest Opus)                 | latest GPT or latest Claude Opus | high   |
+| Scout       | built-in `Explore` agent, or `haiku` | latest Claude Haiku              | low    |
 
-See `docs/models-config-template.md` in this plugin for ready-to-copy templates for both runtimes.
-
-#### Default models
-
-| Runtime       | Role        | Default model       |
-|---------------|-------------|---------------------|
-| Copilot CLI   | Implementer | `claude-opus-4.7`   |
-| Copilot CLI   | Reviewer    | `gpt-5.4`           |
-| Copilot CLI   | Scout       | `claude-haiku-4.5`  |
-| Claude Code   | Implementer | `claude-opus-4.7`   |
-| Claude Code   | Reviewer    | `claude-opus-4.7`   |
-| Claude Code   | Scout       | `claude-haiku-4.5`  |
+See `docs/model-selection.md` in this plugin for the full role matrix, per-role effort guidance, and the premium-tier (Fable) opt-in policy, and `docs/models-config-template.md` for ready-to-copy config templates.
 
 ## Core Rules
 
@@ -168,6 +157,12 @@ Raise the cap above the default only when the developer explicitly requests it
 
 Count every running implementer agent, including any rescue agent, against the
 cap. A rescue agent occupies a concurrency slot like any other agent.
+
+The cap governs **write-bearing implementer agents** only. It does not apply
+to read-only fan-out — scouts, reviewers, and discovery passes may run
+concurrently without consuming implementer slots. In Claude Code, launch
+independent read-only agents together in a single message so they run in
+parallel.
 
 ### 5. Never run a rescue agent while the original agent is still running
 
@@ -355,6 +350,18 @@ Read the minimum stall-check threshold from
 `.flow/defaults.json` → `concurrency.rescue-min-stall-checks`
 (default: **3**).
 
+**Runtime note — how monitoring works per runtime.** In Claude Code, a
+subagent launched via the Agent tool runs to completion and returns its
+result; the coordinator cannot query it mid-turn. Progress checks therefore
+apply to observable state — worktree contents, track-branch commits, and
+background-task output where the runtime exposes it — and an agent that has
+not yet returned is treated as working. Deliver the continuation nudge as a
+follow-up message after the agent returns an incomplete result, never as a
+mid-turn interruption. In runtimes with a live channel to running agents
+(such as Copilot CLI orchestration modes), the nudge may be sent as a direct
+status query. The budget transitions and hard invariants below apply
+identically in both runtimes.
+
 **Budget transitions**
 
 1. **Soft budget** — the coordinator sets an expected completion window for each track based on task size. The window is advisory only; soft-budget expiry is **not** by itself a rescue trigger and **not** evidence of a stall.
@@ -421,14 +428,21 @@ The coordinator re-evaluates track status after every delegation round. Do not w
 After a track finishes:
 
 1. send the diff to a separate reviewer;
-2. ask for only substantive issues:
+2. ask the reviewer for **full coverage, not self-filtered severity**: report
+   every issue found — including uncertain or low-severity ones — each tagged
+   with severity (blocker / major / minor / nit) and confidence. Reviewers
+   must not decide what is "worth reporting"; current-generation models follow
+   severity filters literally and silently drop real findings. Focus areas:
    - correctness bugs;
    - contract drift;
    - missing tests;
    - boundary violations;
-   - duplication that materially matters.
+   - duplication that materially matters;
+3. triage the findings as coordinator: act on substantive issues; discard
+   style-only nits and low-confidence noise. Filtering happens at triage, not
+   in the reviewer's report.
 
-Do not spend review budget on style-only nits.
+Do not spend revision budget on style-only nits — drop them at triage.
 
 If `ccc:conductor` is available, run it as an advisory code-quality
 pass on the track diff or the integrated feature branch before publication.

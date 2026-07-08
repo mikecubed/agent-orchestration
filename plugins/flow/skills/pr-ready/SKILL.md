@@ -68,30 +68,19 @@ Resolve the active model for each role using this priority chain:
    These are plain YAML files (no markdown, no fenced blocks). Read the `structured-check`, `final-reviewer`, and `scout` keys directly. If a key is absent, fall back to the baked-in default for that role — do not re-prompt for a key that is missing.
 
 2. **Session cache** — if models were already confirmed earlier in this session, reuse them without asking again.
-3. **Baked-in defaults** — if neither config file nor session cache exists, use the defaults below silently without prompting. Create project model config only when the developer wants persistent overrides.
+3. **Baked-in defaults** — if neither config file nor session cache exists, use the tier defaults below silently without prompting. Create project model config only when the developer wants persistent overrides.
 
-#### Config file format
+#### Default model tiers
 
-The config files are plain YAML (not markdown). Create the file for the active runtime and set only the keys you want to override — absent keys fall back to the baked-in defaults. The keys for this skill are:
+Defaults are **tiers, not pinned versions** — resolve each tier to the latest model of that tier available in the active runtime. In Claude Code, pass the tier alias to the Agent tool (`haiku`, `sonnet`, `opus`) — aliases are the only values it accepts, so Claude Code always runs the tier's latest model. Pinning an exact model version via `models.yaml` is a Copilot CLI capability (`.copilot/models.yaml` only).
 
-```yaml
-structured-check: <model-name>
-final-reviewer: <model-name>
-scout: <model-name>
-```
+| Role             | Claude Code                          | Copilot CLI                      | Effort |
+|------------------|--------------------------------------|----------------------------------|--------|
+| Structured check | `opus` (latest Opus)                 | latest GPT or latest Claude Opus | high   |
+| Final reviewer   | `opus` (latest Opus)                 | latest GPT or latest Claude Opus | high   |
+| Scout            | built-in `Explore` agent, or `haiku` | latest Claude Haiku              | low    |
 
-See `docs/models-config-template.md` in this plugin for ready-to-copy templates for both runtimes.
-
-#### Default models
-
-| Runtime       | Role             | Default model       |
-|---------------|------------------|---------------------|
-| Copilot CLI   | Structured check | `gpt-5.4`           |
-| Copilot CLI   | Final reviewer   | `gpt-5.4`           |
-| Copilot CLI   | Scout            | `claude-haiku-4.5`  |
-| Claude Code   | Structured check | `claude-opus-4.7`   |
-| Claude Code   | Final reviewer   | `claude-opus-4.7`   |
-| Claude Code   | Scout            | `claude-haiku-4.5`  |
+See `docs/model-selection.md` in this plugin for the full role matrix, per-role effort guidance, and the premium-tier (Fable) opt-in policy, and `docs/models-config-template.md` for ready-to-copy config templates.
 
 ## Preconditions
 
@@ -175,6 +164,8 @@ When a structured checker applies:
 If the diff is large enough that a single pass becomes noisy, split the review into
 coherent slices first and preserve one final whole-diff judgment at the end.
 
+Instruct the checker to report **every** finding, tagged with severity and confidence, rather than self-filtering for importance — filtering happens at triage (Step 4), not in the checker. Current-generation models follow severity filters literally and silently drop real findings.
+
 Focus on:
 
 - security issues;
@@ -205,12 +196,16 @@ Classify findings into:
 
 Do not treat every automated finding as truth. Ground them in the actual code and diff.
 
+#### Blocker verification
+
+Adversarially verify each `blocker` finding before it reaches the verdict: send the finding and the relevant code context to a read-only verification pass (in Claude Code, the `flow:reviewer` agent) with the instruction to **refute** the finding against the actual code. A finding that survives refutation stays a blocker; a refuted finding is downgraded with the refutation recorded. Bound the pass to blocker findings only. When there are no blockers, skip it and record `Blocker verification: skipped` in the readiness report.
+
 ### 5. Run a final whole-diff review
 
 After any structured findings are triaged:
 
 1. run a final substantive review over the whole stable diff;
-2. ask the reviewer to focus on:
+2. ask the reviewer for **full coverage, not self-filtered severity** — every issue found, tagged with severity and confidence; triage at the coordinator decides what blocks. Focus areas:
    - correctness regressions;
    - cross-fix interaction bugs;
    - test sufficiency;
@@ -234,6 +229,7 @@ Produce a readiness report following the template in `docs/workflow-artifact-tem
 - structured checker, or `none`;
 - current state;
 - blockers;
+- blocker verification outcome (`run` or `skipped`);
 - fix-now items;
 - follow-ups;
 - skipped checks, if any;
@@ -265,6 +261,7 @@ Structured checker: codex review + repo test suite
 Current state: done
 Blockers:
 - Missing null-path coverage in src/api/createWidget.js
+Blocker verification: run (1 confirmed, 0 refuted)
 Fix-now:
 - Rename duplicate option key in plugin.json example
 Follow-ups:

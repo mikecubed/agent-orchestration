@@ -194,6 +194,56 @@ describe('flow skills layout', () => {
     assert.match(tasks, /preserve prior task IDs, ordering adjustments, and manually curated notes/i);
   });
 
+  it('provides role agents with structural role separation for Claude Code delegation', () => {
+    const scout = readText(ROOT, path.join('agents', 'scout.md'));
+    const implementer = readText(ROOT, path.join('agents', 'implementer.md'));
+    const reviewer = readText(ROOT, path.join('agents', 'reviewer.md'));
+    const synthesizer = readText(ROOT, path.join('agents', 'synthesizer.md'));
+
+    assert.equal(frontmatterValue(scout, 'name'), 'scout');
+    assert.equal(frontmatterValue(scout, 'model'), 'haiku');
+    assert.equal(frontmatterValue(scout, 'tools'), 'Read, Glob, Grep, Bash');
+    assert.match(scout, /Facts only/);
+    assert.match(scout, /Read-only/);
+
+    assert.equal(frontmatterValue(implementer, 'name'), 'implementer');
+    assert.equal(frontmatterValue(implementer, 'model'), 'sonnet');
+    assert.equal(frontmatterValue(implementer, 'tools'), undefined,
+      'implementer must inherit the full tool set — no tools restriction; write access is intentional');
+    assert.match(implementer, /Tool policy: this agent intentionally declares no `tools` restriction/,
+      'implementer must document its deliberate full-toolset policy');
+    assert.match(implementer, /TDD first/);
+    assert.match(implementer, /Stay in scope/);
+
+    assert.equal(frontmatterValue(reviewer, 'name'), 'reviewer');
+    assert.equal(frontmatterValue(reviewer, 'model'), 'opus');
+    assert.equal(frontmatterValue(reviewer, 'tools'), 'Read, Glob, Grep, Bash',
+      'reviewer must stay read-only — no Edit or Write tools');
+    assert.match(reviewer, /Coverage first — do not self-filter/);
+    assert.match(reviewer, /severity/i);
+    assert.match(reviewer, /confidence/i);
+
+    assert.equal(frontmatterValue(synthesizer, 'name'), 'synthesizer');
+    assert.equal(frontmatterValue(synthesizer, 'model'), 'opus');
+    assert.equal(frontmatterValue(synthesizer, 'tools'), undefined,
+      'synthesizer must inherit the full tool set — no tools restriction; integration needs write access');
+    assert.match(synthesizer, /Tool policy: this agent intentionally declares no `tools` restriction/,
+      'synthesizer must document its deliberate full-toolset policy');
+    assert.match(synthesizer, /Integrate, don't create/);
+  });
+
+  it('keeps model defaults on tiers, not pinned versions', () => {
+    const selection = readText(ROOT, path.join('docs', 'model-selection.md'));
+    const template = readText(ROOT, path.join('docs', 'models-config-template.md'));
+
+    assert.match(selection, /never specific model versions/i);
+    assert.match(selection, /Premium tier \(Fable\) — opt-in only/);
+    for (const doc of [selection, template]) {
+      assert.doesNotMatch(doc, /claude-(?:opus|sonnet|haiku)-\d+[.-]\d+/,
+        'model docs must not pin specific model versions');
+    }
+  });
+
   it('aligns arch-review with the canonical CCC ARCH-1 through ARCH-10 ruleset', () => {
     const text = readText(ROOT, path.join('skills', 'arch-review', 'SKILL.md'));
 
@@ -544,6 +594,10 @@ describe('flow skills layout', () => {
       assert.doesNotMatch(text,
         /ask the (?:user|developer) to confirm or override once|show the defaults below, ask|confirm once, cache for the session/i,
         `${skill} should not prompt just to confirm defaults`);
+      assert.match(text, /Default model tiers/,
+        `${skill} should default to model tiers`);
+      assert.doesNotMatch(text, /claude-(?:opus|sonnet|haiku)-\d+[.-]\d+/,
+        `${skill} should not pin specific model versions`);
     }
   });
 
@@ -698,6 +752,11 @@ describe('flow package contents', () => {
     assert.ok(files.includes('agents/sdd-specify.md'));
     assert.ok(files.includes('agents/sdd-plan.md'));
     assert.ok(files.includes('agents/sdd-tasks.md'));
+    assert.ok(files.includes('agents/scout.md'));
+    assert.ok(files.includes('agents/implementer.md'));
+    assert.ok(files.includes('agents/reviewer.md'));
+    assert.ok(files.includes('agents/synthesizer.md'));
+    assert.ok(files.includes('docs/model-selection.md'));
 
     for (const skill of [
       'idea-to-done',

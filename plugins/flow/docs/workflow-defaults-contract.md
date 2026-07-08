@@ -149,7 +149,9 @@ Supported keys in this phase:
 
 - `max-parallel-tracks`: integer, maximum number of concurrent implementer
   agents the coordinator may have running at once. Tracks beyond this limit
-  are queued and launched as slots free up. Default: `2`.
+  are queued and launched as slots free up. Default: `2`. The cap applies to
+  write-bearing implementer agents only; read-only fan-out (scouts,
+  reviewers, discovery passes) runs concurrently without consuming slots.
 - `rescue-min-stall-checks`: integer, minimum number of consecutive
   coordinator checks with no visible progress before a track may be
   considered stalled. Default: `3`.
