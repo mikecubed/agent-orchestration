@@ -1,7 +1,8 @@
 # Flow Opus 5 Alignment Plan — Runtime Capability Fixes
 
 Tracking document for updating the `flow` plugin (v3.2.0 → v3.3.0) to current
-Claude Code runtime mechanics and Opus 5 prompt behavior.
+Claude Code **and Copilot CLI** runtime mechanics, and to Opus 5 prompt
+behavior.
 
 Predecessor: [`docs/flow-modernization-plan.md`](./flow-modernization-plan.md)
 (v3.0.1 → v3.1.0 → v3.2.0). That document was written against Opus 4.8-era
@@ -79,6 +80,50 @@ workflow skills against Opus 5 + current Claude Code found:
    DO-NOT-RETRY before continuing — should stay mandatory; the forced restart
    should not.
 
+### Copilot CLI findings (constraint: Copilot must keep working)
+
+Verified against Copilot CLI 1.0.69 (see §3):
+
+9. **`.copilot/models.yaml` is a plugin invention, not a Copilot feature.**
+   Copilot CLI has never heard of it — the only occurrences under
+   `~/.copilot/` are the plugin's own cached skill files. Copilot's *native*
+   per-role selection is `subagents.agents.<agent-name>` in config, carrying
+   `model`, `effortLevel`, and `contextTier` (each accepting `"inherit"`),
+   configured via the `/subagents` command. The plugin's entire Copilot
+   model-resolution chain routes around a mechanism that already exists and is
+   keyed on exactly the thing the plugin already ships: named role agents.
+
+10. **Role-agent naming is already runtime-neutral.** Copilot resolves the
+    plugin's agents as `flow:implementer`, `flow:reviewer`, `flow:scout`,
+    `flow:synthesizer` — the same plugin-qualified form as Claude Code. The
+    "In Claude Code use the role agents… in Copilot CLI spawn generic per-role
+    agents" split at `parallel-impl:52` and `pr-resolve:39` is therefore
+    obsolete: both runtimes have the named agents, and the Copilot half
+    understates what Copilot can do.
+
+11. **Effort levels differ per runtime, and `contextTier` is unused.** Copilot
+    accepts seven effort levels (`none | minimal | low | medium | high | xhigh
+    | max`); Claude Code accepts five (`low`…`max`). `model-selection.md` names
+    two. Separately, Copilot's per-subagent `contextTier`
+    (`default | long_context`) is a real quality lever for reviewers on large
+    diffs and for the swarm synthesizer, and no skill or doc mentions it.
+
+12. **Both runtimes have subagent management, so the rescue runtime-split
+    largely collapses.** Copilot has `/tasks` ("View and manage tasks
+    (subagents and shell commands)") and `/fleet` ("Enable fleet mode for
+    parallel subagent execution"). With Claude Code gaining `SendMessage` and
+    `TaskStop` (findings 2–3), the nudge-and-terminate protocol is now
+    expressible once, with per-runtime mechanism names rather than two
+    different protocols.
+
+13. **The verification harness itself is on deprecated Copilot paths.**
+    `scripts/verify-runtime.mjs:149,151` uses direct local-path
+    `copilot plugin install` and `--config-dir`. Copilot 1.0.69 warns that
+    both are deprecated: "Only plugin@marketplace installs will be supported
+    in a future release" and "Use the COPILOT_HOME environment variable
+    instead." This is the one finding that will break CI on its own schedule
+    regardless of anything else in this plan.
+
 ### Explicitly still correct — do not "fix"
 
 - **Coverage-first review contracts** (`parallel-impl:298-306`,
@@ -102,8 +147,11 @@ workflow skills against Opus 5 + current Claude Code found:
 | D6 | **External worktrees stay the rule for named tracks.** The mechanism becomes `git worktree add` (via `/flow:worktree`) + the implementer calling `EnterWorktree({path})` as its first action. `isolation: "worktree"` is reserved for disposable single-agent surfaces, as `skills/worktree/SKILL.md:12` already scopes it. | Proposed |
 | D7 | **Runtime-split stays (D3), but the Claude Code path gets the real mechanisms.** Name `SendMessage` for the nudge and `TaskStop` for confirmed termination, rather than describing workarounds. | Proposed |
 | D8 | **Rescue invariants are unchanged.** Never two agents on one track; same-agent continuation first; nudge before rescue; one replacement attempt. Only the *reasons* and the *mechanics* change. | Proposed |
-| D9 | **No capability-version guard.** Target current Claude Code; do not branch instructions on runtime version. Revisit only if a supported-floor requirement appears. | Proposed — see OQ-3 |
+| D9 | **No backwards compatibility.** Target the current release of both CLIs. Do not branch instructions on runtime version, do not keep fallback paragraphs for older builds, and do not preserve wording solely because an older runtime needed it. | **Locked (maintainer, 2026-07-28)** |
 | D10 | **Trim only what finding 7 names.** No second general de-prescription pass in this release. | Proposed |
+| D11 | **Copilot CLI remains a first-class runtime.** Every behavioral contract must be expressible on both CLIs. Where mechanisms differ, name both (D3); where they no longer differ, collapse the split rather than preserving it. | **Locked (maintainer, 2026-07-28)** |
+| D12 | **Native runtime config is primary; `models.yaml` is demoted to an override layer.** Copilot honors `subagents.agents.<name>.{model,effortLevel,contextTier}`; Claude Code honors role-agent frontmatter (`model`, `effort`) plus the Agent tool `model` parameter. Both are applied by the runtime. `models.yaml` is applied only if the coordinator remembers to read it, so it stops being the headline mechanism. | Proposed — see OQ-5 |
+| D13 | **Role-agent references become runtime-neutral.** Per finding 10, skills name `flow:implementer` / `flow:reviewer` / `flow:scout` / `flow:synthesizer` once, without a per-runtime split. | Proposed |
 
 ### Open questions
 
@@ -117,15 +165,24 @@ workflow skills against Opus 5 + current Claude Code found:
   the developer can decline is a behavioral contract change, not a wording
   change. *Proposed:* make it optional, keep the DO-NOT-RETRY write mandatory.
   Needs confirmation before T3.1 lands.
-- **OQ-3 — Supported Claude Code floor.** D9 assumes current-runtime-only. If
-  the plugin must support older builds, T2.1/T2.2 need a fallback paragraph
-  rather than a replacement.
+- **OQ-3 — Supported runtime floor.** **Resolved (maintainer, 2026-07-28):
+  current release only, both CLIs.** See D9. Tasks may delete legacy wording
+  outright instead of guarding it.
 - **OQ-4 — `Workflow` tool exposure.** Whether to name it as a third
   escalation rung in `parallel-impl` at all. It matches the skill's shape
   closely (pipeline over tracks, native concurrency cap, schema-validated
-  returns, resume) but requires explicit developer opt-in and cannot be
-  auto-invoked. *Proposed:* one short paragraph in the existing escalation
-  section, Phase 5, droppable without affecting anything else.
+  returns, resume) but requires explicit developer opt-in, cannot be
+  auto-invoked, and **has no Copilot equivalent** — Copilot's nearest analogue
+  is `/fleet`, which the skill already names. *Proposed:* one short paragraph
+  in the existing escalation section, Phase 6, droppable without affecting
+  anything else.
+- **OQ-5 — How far to demote `models.yaml` (D12).** Options: (a) keep it as
+  the documented primary and add the native mechanisms alongside; (b) demote
+  it to an override layer, with native config documented first — *proposed*;
+  (c) remove it entirely and rely on native config only. Option (c) is
+  tempting under D9 but touches 11 skills, two docs, and several pinned test
+  phrases; option (b) gets most of the benefit for a fraction of the blast
+  radius. Needs a decision before T3.1.
 
 ---
 
@@ -148,6 +205,27 @@ evaluating session** (Claude Code, 2026-07-28), not from documentation:
 **Unverified end-to-end:** the `EnterWorktree({path})` bridge under D6 is sound
 by the tool's stated contract but has not been executed in a real parallel-track
 run. T2.4 exists to prove it before the wording ships.
+
+### Copilot CLI (v1.0.69, verified 2026-07-28)
+
+| Claim | Evidence |
+|-------|----------|
+| `.copilot/models.yaml` is not a Copilot feature | `grep -rl models.yaml ~/.copilot/` matches only the plugin's own cached skills and one log line; absent from `copilot help config` |
+| Native per-subagent selection exists | `copilot help config`: "`subagents.agents.<agent-name>`: per-subagent model, effortLevel, and contextTier selection… Each field can be set to `\"inherit\"`… Configure interactively with the /subagents command" |
+| Seven effort levels | `--effort, --reasoning-effort <level>` choices: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
+| Per-subagent context tier | `contextTier` config key; `--context <tier>` choices `default`, `long_context` |
+| Plugin agents load and are plugin-qualified | Isolated-config install of `./plugins/flow`, then `copilot -p "List every agent (subagent) name available from the loaded flow plugin…"` returned `flow:implementer`, `flow:reviewer`, `flow:scout`, `flow:synthesizer`, `flow:sdd-{plan,specify,tasks}` |
+| Subagent and parallel-execution management | `copilot help commands`: `/tasks` — "View and manage tasks (subagents and shell commands)"; `/fleet` — "Enable fleet mode for parallel subagent execution" |
+| Harness uses deprecated install paths | Install run emitted: "Direct plugin installs (repos, URLs, local paths) are deprecated. Only plugin@marketplace installs will be supported in a future release." and "`--config-dir` is deprecated. Use the COPILOT_HOME environment variable instead." |
+
+**Caveat on the agent-name check:** the qualified names came from a model
+response after it globbed `plugins/flow/agents/*`, not from a registry dump.
+The form is consistent with Claude Code and with the skill-name convention the
+existing harness already asserts, but T5.1 should pin it with an assertion
+rather than trusting the one-off. The exact key spelling required under
+`subagents.agents.<agent-name>` (qualified `flow:implementer` vs. bare
+`implementer`) is **not** established and must be confirmed empirically before
+T3.2 ships wording that tells developers what to type.
 
 ---
 
@@ -179,8 +257,20 @@ reword):
   is what the track report can actually evidence. Update the assertion in the
   same commit.
 
+**At risk from the D12 / OQ-5 demotion** — check before editing
+`docs/models-config-template.md`:
+
+- `baked-in defaults silently`
+- `Create a config file only when you want persistent overrides`
+- the "Baked-in defaults" / "silently without prompting" phrases asserted
+  across all 11 model-selection skills
+
+Demoting `models.yaml` under option (b) should leave all of these intact, since
+the resolution chain keeps its shape and only reorders which mechanism leads.
+Option (c) would not.
+
 **Also in scope for test edits:** new positive assertions for the mechanisms
-this plan introduces (T1.4, T2.3). Everything else in
+this plan introduces (T1.4, T2.3, T5.1). Everything else in
 `docs/flow-modernization-plan.md` §4 still applies — in particular the
 per-skill section contract, the "Baked-in defaults" / "silently without
 prompting" phrases in all 11 model-selection skills, and the
@@ -252,31 +342,48 @@ parameter that does not exist; flow tests green.
 does not have; every rescue invariant from D8 intact; test-pinned phrases
 preserved; smoke run recorded in this document.
 
-### Phase 3 — Model, effort, and delegation hazards
+### Phase 3 — Model, effort, and delegation hazards (both runtimes)
 
-- [ ] **T3.1** `docs/model-selection.md:60-67` — name all five effort levels.
-  Policy: `high` default for implementer / planner / reviewer / synthesizer;
-  `low` for scouts; `xhigh` for the `pr-ready` final whole-diff reviewer and
-  the swarm synthesizer; `max` never a default, developer-confirmed only.
-- [ ] **T3.2** `docs/model-selection.md` — add per-task escalation: the
+- [ ] **T3.0** Per OQ-5/D12, restructure the resolution chain in
+  `docs/model-selection.md` and `docs/models-config-template.md` to lead with
+  each runtime's **native** mechanism — Copilot:
+  `subagents.agents.<name>.{model,effortLevel,contextTier}` via `/subagents`;
+  Claude Code: role-agent frontmatter (`model`, `effort`) plus the Agent tool
+  `model` parameter — and demote `models.yaml` to the override layer beneath
+  them. Preserve the two test-pinned phrases in the template (§4). **Gated on
+  OQ-5.**
+- [ ] **T3.1** `docs/model-selection.md:60-67` — replace the two-level effort
+  guidance with the real per-runtime ranges (Claude Code `low`…`max`; Copilot
+  `none`…`max`) and one shared policy: `high` default for implementer /
+  planner / reviewer / synthesizer; `low` for scouts; `xhigh` for the
+  `pr-ready` final whole-diff reviewer and the swarm synthesizer; `max` never a
+  default, developer-confirmed only. Note that Copilot's extra `none` /
+  `minimal` levels are below the plugin's floor and are not used by any role.
+- [ ] **T3.2** `docs/model-selection.md` — document `contextTier` as a Copilot
+  per-subagent lever: `long_context` for the final whole-diff reviewer and the
+  swarm synthesizer on large surfaces, `inherit` elsewhere. Confirm the
+  `subagents.agents.<agent-name>` key spelling empirically first (§3 caveat).
+- [ ] **T3.3** `docs/model-selection.md` — add per-task escalation: the
   coordinator may raise a single track's or fix's implementer to `opus` when
   the scout brief flags it high-ambiguity or cross-cutting, recording the
-  reason in the track report. Does not change the `models.yaml` default
-  (predecessor OQ-1 stands).
-- [ ] **T3.3** `docs/model-selection.md` — add a delegation-hazards section:
+  reason in the track report. Does not change the default tier (predecessor
+  OQ-1 stands).
+- [ ] **T3.4** `docs/model-selection.md` — add a delegation-hazards section:
   `subagent_type: "fork"` inherits coordinator context; useful for triage
   fan-out where the coordinator has already read the surface; **never** for
   the reviewer, structured-check, or final-reviewer roles, because it destroys
-  the independence those roles exist to provide.
-- [ ] **T3.4** `pr-resolve` Step 2 — note `fork` as an option for triage
-  fan-out across many threads, with a pointer to T3.3's prohibition.
-- [ ] **T3.5** `skills/debug/SKILL.md:115-129` — per OQ-2, make the fresh
+  the independence those roles exist to provide. Claude-Code-specific; state
+  it as such so a Copilot reader is not hunting for a `fork` it does not have.
+- [ ] **T3.5** `pr-resolve` Step 2 — note `fork` as an option for triage
+  fan-out across many threads, with a pointer to T3.4's prohibition.
+- [ ] **T3.6** `skills/debug/SKILL.md:115-129` — per OQ-2, make the fresh
   session an escalation the developer may decline; keep the SESSION.md write
   and DO-NOT-RETRY list mandatory. **Gated on OQ-2.**
 
-**Acceptance:** effort values are nameable from the doc alone; the fork hazard
-is stated once in the canonical reference and referenced elsewhere; no
-per-skill duplication of the effort table (T3.3 of the predecessor plan).
+**Acceptance:** effort and context-tier values are nameable from the doc alone
+for both runtimes; native config leads and `models.yaml` reads as an override;
+the fork hazard is stated once in the canonical reference and referenced
+elsewhere; no per-skill duplication of the effort table (predecessor T3.3).
 
 ### Phase 4 — Targeted de-prescription (finding 7 only)
 
@@ -290,30 +397,61 @@ per-skill duplication of the effort table (T3.3 of the predecessor plan).
 **Acceptance:** no gate or stop-condition semantics changed; reduction
 recorded; tests green.
 
-### Phase 5 — Optional: `Workflow` escalation rung
+### Phase 5 — Copilot CLI parity and harness currency (D11)
 
-- [ ] **T5.1** Per OQ-4, add one paragraph to `parallel-impl:54-58` naming the
+- [ ] **T5.1** Extend `scripts/verify-runtime.mjs` to assert the **role
+  agents** load and resolve under their plugin-qualified names on both
+  runtimes, not just the 21 skills. Pins finding 10 and closes the §3 caveat.
+- [ ] **T5.2** Migrate the harness off Copilot's deprecated paths (finding
+  13): replace `--config-dir` with the `COPILOT_HOME` environment variable,
+  and replace the direct local-path `copilot plugin install` with a
+  `plugin@marketplace` install against the repo's own marketplace manifest.
+  Independent of every other task here — it can land first.
+- [ ] **T5.3** Collapse the obsolete runtime split at `parallel-impl:52` and
+  `pr-resolve:39` per D13: name the role agents once, then state only the
+  genuinely per-runtime mechanics (Claude Code: Agent tool + `SendMessage` +
+  `TaskStop`; Copilot: subagent spawn + `/tasks` + `/fleet`). Audit the other
+  seven skills that carry the same paragraph (predecessor T2.5 list).
+- [ ] **T5.4** Verify the D6 worktree mechanism on the Copilot path: Copilot
+  implementers reach an external worktree by working at an absolute path
+  (`/add-dir` or `-C` where needed), which the packet already supplies. Confirm
+  the packet wording is sufficient without a Copilot-specific carve-out.
+- [ ] **T5.5** Re-run the finding-10 agent-listing check on Copilot after all
+  skill edits, since skill text is what the coordinator reads to decide how to
+  delegate.
+
+**Acceptance:** both runtimes resolve all seven role agents by qualified name;
+`validate:runtime` emits no deprecation warnings; no skill tells a Copilot
+coordinator to spawn a "generic per-role agent" when a named role agent exists.
+
+### Phase 6 — Optional: `Workflow` escalation rung
+
+- [ ] **T6.1** Per OQ-4, add one paragraph to `parallel-impl:54-58` naming the
   `Workflow` tool as a third escalation rung above Fleet / agent-team mode,
-  with the constraint that it requires explicit developer opt-in and cannot be
-  auto-invoked. Droppable.
+  with the constraint that it requires explicit developer opt-in, cannot be
+  auto-invoked, and is Claude-Code-only (Copilot's analogue is `/fleet`,
+  already named). Droppable.
 
-### Phase 6 — Validation, docs, release
+### Phase 7 — Validation, docs, release
 
-- [ ] **T6.1** Full validation: `npm test`, all four layout test files,
-  `npm run validate:runtime` (both runtimes), and the
+- [ ] **T7.1** Full validation: `npm test`, all four layout test files,
+  `npm run validate:runtime` (both runtimes, post-T5.2), and the
   `claude -p --plugin-dir ./plugins/flow` skill/agent listing check.
-- [ ] **T6.2** Version bump 3.2.0 → 3.3.0 across
+- [ ] **T7.2** Version bump 3.2.0 → 3.3.0 across
   `plugins/flow/{package.json,plugin.json,.claude-plugin/plugin.json}`, both
   marketplace manifests, and the lockfile (CLAUDE.md identity-alignment rule).
-- [ ] **T6.3** Update `plugins/flow/README.md` and
-  `docs/workflow-usage-guide.md` for the worktree-entry mechanism and the
-  nudge mechanism. Check every mirrored phrase in §4 before editing.
-- [ ] **T6.4** Root `CHANGELOG.md` entry under `[3.3.0]` — Fixed: unexecutable
+- [ ] **T7.3** Update `plugins/flow/README.md` and
+  `docs/workflow-usage-guide.md` for the worktree-entry mechanism, the nudge
+  mechanism, and the native-config-first model guidance. Check every mirrored
+  phrase in §4 before editing.
+- [ ] **T7.4** Root `CHANGELOG.md` entry under `[3.3.0]` — Fixed: unexecutable
   worktree instruction and the gate deadlock it caused, false runtime
-  capability claims in parallel-impl / pr-resolve / swarm; Changed: nudge and
-  termination mechanics, concurrency-cap rationale, effort guidance; Added:
-  per-task model escalation, fork delegation hazard.
-- [ ] **T6.5** Open PR referencing this document.
+  capability claims in parallel-impl / pr-resolve / swarm, deprecated Copilot
+  install paths in the harness; Changed: nudge and termination mechanics,
+  concurrency-cap rationale, effort guidance, native runtime config promoted
+  over `models.yaml`, runtime-neutral role-agent references; Added: per-task
+  model escalation, Copilot `contextTier` guidance, fork delegation hazard.
+- [ ] **T7.5** Open PR referencing this document.
 
 ---
 
@@ -324,8 +462,11 @@ recorded; tests green.
 | `EnterWorktree({path})` does not behave as its contract states under subagent isolation | T2.4 smoke run is a merge blocker for Phases 1–2; fallback is prompt-level discipline (absolute paths in the packet) with the `:413` gate reworded accordingly. |
 | Collapsing the budget machine (T2.3) loses a real invariant | D8 enumerates the invariants; all four test-pinned phrases are preserved verbatim and asserted. Rewrite is subtractive on choreography only. |
 | Runtime capabilities shift again before release | §3 records the exact evidence and date, so the next evaluation can diff against it rather than re-deriving. D9 accepts current-runtime targeting. |
-| Copilot CLI path degrades while the Claude Code path improves | D3/D7 keep the runtime split explicit; `validate:runtime` covers both in T6.1. |
-| README / guide mirrored phrases drift out of sync | §4 lists them; T6.3 requires checking before editing, as in v3.1. |
+| Copilot CLI path degrades while the Claude Code path improves | D11 makes both first-class; Phase 5 is Copilot-specific work, not an afterthought; `validate:runtime` covers both in T7.1 and gains role-agent assertions in T5.1. |
+| `subagents.agents.<name>` key spelling is wrong in shipped docs | §3 flags it as unestablished; T3.2 requires empirical confirmation before wording ships. Getting this wrong means developers type a key Copilot silently ignores. |
+| Demoting `models.yaml` (D12) breaks projects that already use it | Option (b) in OQ-5 demotes rather than removes: existing files keep working as the override layer. Option (c) would need a migration note in T7.4. |
+| Copilot deprecations land before the harness migrates | T5.2 is independent of every other task and can merge first. |
+| README / guide mirrored phrases drift out of sync | §4 lists them; T7.3 requires checking before editing, as in v3.1. |
 
 ---
 
@@ -336,3 +477,8 @@ recorded; tests green.
 - A general de-prescription pass beyond finding 7 (D10).
 - Raising `max-parallel-tracks` (OQ-1 proposes keeping 2).
 - New skills, new role agents, or changes to the SDD orchestration path.
+- Removing `models.yaml` outright (OQ-5 option (c)) — deferred unless the
+  maintainer picks it.
+- Copilot-side equivalents of Claude Code features that have none
+  (`Workflow`, `subagent_type: "fork"`). These are named as runtime-specific
+  and left asymmetric rather than emulated.
