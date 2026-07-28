@@ -600,17 +600,17 @@ coordinator to spawn a "generic per-role agent" when a named role agent exists.
 
 ### Phase 7 — Validation, docs, release
 
-- [ ] **T7.1** Full validation: `npm test`, all four layout test files,
+- [x] **T7.1** Full validation: `npm test`, all four layout test files,
   `npm run validate:runtime` (both runtimes, post-T5.2), and the
   `claude -p --plugin-dir ./plugins/flow` skill/agent listing check.
-- [ ] **T7.2** Version bump 3.2.0 → 3.3.0 across
+- [x] **T7.2** Version bump 3.2.0 → 3.3.0 across
   `plugins/flow/{package.json,plugin.json,.claude-plugin/plugin.json}`, both
   marketplace manifests, and the lockfile (CLAUDE.md identity-alignment rule).
-- [ ] **T7.3** Update `plugins/flow/README.md` and
+- [x] **T7.3** Update `plugins/flow/README.md` and
   `docs/workflow-usage-guide.md` for the worktree-entry mechanism, the nudge
   mechanism, and the native-config-first model guidance. Check every mirrored
   phrase in §4 before editing.
-- [ ] **T7.4** Root `CHANGELOG.md` entry under `[3.3.0]` — Fixed: unexecutable
+- [x] **T7.4** Root `CHANGELOG.md` entry under `[3.3.0]` — Fixed: unexecutable
   worktree instruction and the gate deadlock it caused, false runtime
   capability claims in parallel-impl / pr-resolve / swarm, deprecated Copilot
   install paths in the harness; Changed: nudge and termination mechanics,

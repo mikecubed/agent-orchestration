@@ -6,6 +6,95 @@ The format is based on Keep a Changelog and the project follows Semantic Version
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-07-28
+
+Aligns `flow` with what the Claude Code and Copilot CLI runtimes actually do
+today. Every runtime claim in this release was verified against a live CLI
+rather than inferred, and two of them contradicted the plan that proposed
+them — see `docs/flow-opus5-alignment-plan.md` for the evidence and the
+corrections.
+
+### Fixed (flow 3.3.0)
+
+- **`parallel-impl`'s worktree instruction was unexecutable and deadlocked its
+  own gate.** The skill told Claude Code coordinators to combine the Agent
+  tool's `isolation: "worktree"` with a caller-chosen external path. The Agent
+  tool has no path parameter, and a coordinator that tried then failed the
+  skill's own batch-checklist item — which, per the skill's rules, blocks
+  declaring the batch complete. Current models treat PASS/FAIL checklists as
+  binding, so this deadlocked rather than degrading. The coordinator now
+  provisions the worktree and the implementer works inside it by absolute
+  path; `isolation: "worktree"` is scoped to disposable single-agent surfaces.
+- **Copilot CLI tracks failed on their first file operation.** Copilot refuses
+  any operation against a path outside the project directory, including a
+  plain `ls`. Track worktrees are external by definition, so each one now
+  requires `--add-dir` / `/add-dir` before its implementer launches — recorded
+  in the pre-flight gate, since it does not degrade gracefully.
+- **Two false runtime limitations.** `parallel-impl` and `pr-resolve` claimed
+  the coordinator "cannot reliably kill or stop a running agent";
+  `parallel-impl` and `swarm` claimed it "cannot query a running agent
+  mid-turn". `TaskStop` terminates a background agent, and `SendMessage`
+  resumes one from its transcript with context intact. Stating a false
+  limitation suppresses a mechanism that works.
+- **`pr-resolve` could declare its loop complete without running
+  `/flow:pr-ready`.** The requirement existed only in the prose gate and was
+  missing from the checklist a coordinator actually works through.
+- **Deprecated Copilot paths in the verification harness.** `--config-dir` and
+  direct local-path `plugin install` are both deprecated;
+  `scripts/verify-runtime.mjs` now isolates with `COPILOT_HOME` and verifies
+  working-tree content through session-only `--plugin-dir` loading.
+
+### Changed (flow 3.3.0)
+
+- **Concurrency caps bound quota burn rate**, not runtime capacity — the
+  previous rationale was wrong about what the constraint is. Concurrent agents
+  consume 5-hour and weekly limits in parallel. `max-parallel-tracks` moves
+  **2 → 3**.
+- **Top-tier reviewers are now capped** via `concurrency.max-parallel-reviews`
+  (default 3). The old exemption covered all read-only fan-out, which under a
+  burn-rate rationale bounded the cheap half of a batch and left the expensive
+  half free — a reviewer runs top-tier at high effort and costs more than the
+  implementers the cap governs. Scouts stay exempt. Net effect is 3
+  implementers + 3 reviewers bounded, against 2 + unlimited before.
+- **The track lifecycle collapses from eight states to four** (working → stall
+  suspected → nudge → rescue or stop). Most of its length existed to route
+  around the mid-turn limitation that turned out not to exist. Every invariant
+  survives.
+- **Role agents are referenced runtime-neutrally.** Four skills told Copilot to
+  spawn "generic per-role agents" while Claude Code got the named `flow:*`
+  agents; Copilot resolves the same plugin-qualified names.
+- **Model config leads with runtime-native settings**, with `models.yaml`
+  documented as the project-scoped layer beneath. On Copilot CLI it is the
+  only per-role lever, because `/subagents` does not surface plugin-provided
+  agents.
+- **`debug`'s context-hygiene restart is now an offer**, not a mandate. The
+  SESSION.md write and the DO-NOT-RETRY hypothesis list stay mandatory.
+
+### Added (flow 3.3.0)
+
+- **Per-runtime effort guidance** naming every level (Claude Code `low`–`max`,
+  Copilot `none`–`max`), with `xhigh` assigned to the `pr-ready` final
+  whole-diff reviewer and the swarm synthesizer, and `max` reserved for
+  explicit developer confirmation. Effort is flagged as a burn-rate lever.
+- **Per-task model escalation** — one flagged track or fix may be raised to
+  `opus` with the reason recorded, without changing the role default.
+- **A delegation-hazard section**: `subagent_type: "fork"` inherits the
+  coordinator's context, which suits triage fan-out and disqualifies every
+  reviewer role. A forked reviewer confirms the coordinator instead of
+  checking it, invisibly.
+- **The `Workflow` escalation rung** in `parallel-impl` (Claude Code only,
+  opt-in), including the warning that its native `min(16, cores-2)`
+  concurrency limit must be overridden in-script or it defeats the caps above.
+- **Role-agent coverage in the runtime harness** — every role agent is
+  asserted to resolve by plugin-qualified name on both CLIs.
+
+### Notes for existing users
+
+Two behavioral defaults changed: the parallel-track cap (2 → 3) and `debug`'s
+restart-after-N-failures (mandatory → offered). Both are overridable —
+`.flow/defaults.json` for the caps, declining the offer for `debug`.
+`.copilot/models.yaml` and `.claude/models.yaml` keep working unchanged.
+
 ## [3.2.0] - 2026-07-08
 
 ### Changed (flow 3.2.0)

@@ -170,6 +170,14 @@ specialist phases:
    default. When available, an advisory `ccc:conductor` pass can
    be used before publication.
 
+   The coordinator provisions each track's worktree and the implementer works
+   inside it by absolute path — a spawned agent cannot relocate itself into an
+   external worktree in either runtime. On Copilot CLI, allow each worktree
+   path with `--add-dir` before launching its track; without it the track fails
+   on its first file operation. Concurrency caps exist to bound how fast a
+   batch burns 5-hour and weekly usage limits: three implementers and three
+   top-tier reviewers by default, with scouts exempt.
+
 4. **`/flow:diff-review`** — Review any
    non-empty delivered diff. This is the default post-delivery handoff;
    `deliver` recommends it whenever the downstream skill
@@ -305,9 +313,9 @@ template in the same document.
 - `plugin.json` — Copilot manifest
 - `.claude-plugin/plugin.json` — Claude manifest
 - `skills/*/SKILL.md` — shared skill definitions
-- `agents/*.md` — SDD workflow agents plus role agents (`scout`, `implementer`, `reviewer`, `synthesizer`) with per-role model tiers and tool policies; the reviewer is read-only so implementation/review separation stays structural
-- `docs/model-selection.md` — canonical role/model-tier matrix, effort guidance, and the premium-tier (Fable) opt-in policy
-- `docs/models-config-template.md` — model override examples
+- `agents/*.md` — SDD workflow agents plus role agents (`scout`, `implementer`, `reviewer`, `synthesizer`) with per-role model tiers and tool policies; the reviewer is read-only so implementation/review separation stays structural. Both runtimes resolve these by their plugin-qualified names (`flow:implementer`, …)
+- `docs/model-selection.md` — canonical role/model-tier matrix, per-runtime effort ranges, per-task escalation, delegation hazards (never fork a reviewer), and the premium-tier (Fable) opt-in policy
+- `docs/models-config-template.md` — model override examples. On Claude Code, prefer role-agent frontmatter for personal preferences; `models.yaml` is for policy the project should carry. On Copilot CLI it is the per-role lever, since `/subagents` does not surface plugin-provided agents
 - `docs/workflow-artifact-templates.md` — durable artifact templates
 - `docs/workflow-defaults-contract.md` — shared defaults contract
 - `docs/workflow-state-contract.md` — durable workflow-state contract

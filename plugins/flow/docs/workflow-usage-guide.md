@@ -231,6 +231,31 @@ Notes:
 | a large change with unclear boundaries | `deliver` -> `swarm` |
 | a failing behavior, regression, or reproducibility problem | `deliver` -> `debug` |
 
+## Running delegated work in either runtime
+
+The role agents (`flow:scout`, `flow:implementer`, `flow:reviewer`,
+`flow:synthesizer`) resolve by the same plugin-qualified names in Claude Code
+and Copilot CLI. Three practical differences are worth knowing before a
+parallel run:
+
+- **Worktrees.** The coordinator creates each track's external worktree; the
+  implementer works inside it by absolute path. A spawned agent cannot move
+  itself into an external worktree in either runtime, so the packet must carry
+  the path.
+- **Copilot path access.** Copilot refuses any operation against a path
+  outside the project directory until it is allowed. Pass
+  `--add-dir <worktree>` at launch (or `/add-dir` in session) for each track
+  worktree, or the track fails on its first file operation.
+- **Per-role models.** On Claude Code, role-agent frontmatter is the natural
+  place for your own preferences. On Copilot CLI, `/subagents` tunes Copilot's
+  own subagent roster and does not list plugin-provided agents, so per-role
+  overrides go in `.copilot/models.yaml`. Either way, `models.yaml` is the
+  layer to use when the *project* should carry the policy.
+
+Concurrency caps bound how fast a batch burns 5-hour and weekly usage limits —
+three implementers and three top-tier reviewers by default, with cheap scouts
+exempt. Raising either is a deliberate spend decision.
+
 ## What the higher-level conductor adds now
 
 The plugin now has both:
