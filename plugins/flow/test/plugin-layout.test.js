@@ -524,6 +524,12 @@ describe('flow skills layout', () => {
       'parallel-impl must not justify the concurrency cap by runtime capacity');
     assert.match(text, /concurrency\.max-parallel-reviews/,
       'parallel-impl must cap concurrent top-tier reviewers, not just implementers');
+    assert.match(text, /`Workflow` tool/,
+      'parallel-impl must name the Workflow escalation rung');
+    assert.match(text, /min\(16, cores-2\)/,
+      'the Workflow rung must state that its native concurrency limit exceeds this skill\'s caps and must be overridden in-script');
+    assert.doesNotMatch(text, /more than 2 clearly independent ready tracks/i,
+      'the escalation trigger must track the configured cap, not a hardcoded 2');
     assert.match(text, /committed and pushed/i);
     assert.match(text, /PR has been created or updated/i);
     assert.match(text, /\/flow:pr-publish/);

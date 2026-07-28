@@ -494,7 +494,7 @@ elsewhere; no per-skill duplication of the effort table (predecessor T3.3).
   | Skill | v3.2 (`6d96fda`) | after v3.3 | delta |
   |---|---|---|---|
   | pr-resolve | 495 | 492 | −3 |
-  | parallel-impl | 445 | 516 | **+71** |
+  | parallel-impl | 445 | 518 | **+73** |
   | worktree | 235 | 237 | +2 |
   | swarm / plan / map-codebase | unchanged | unchanged | 0 |
 
@@ -504,7 +504,7 @@ elsewhere; no per-skill duplication of the effort table (predecessor T3.3).
   Phases 1, 2, and 5 added genuinely new, empirically verified operational
   content — the worktree entry mechanism, the Copilot `--add-dir` carve-out,
   the quota-burn rationale, and the reviewer cap — and the four-state collapse
-  only partially offset it. It is now the longest skill in the plugin (516),
+  only partially offset it. It is now the longest skill in the plugin (518),
   ahead of `pr-resolve` (492) and `idea-to-done` (454).
 
   This is not a T4.1 failure: D10 scoped this phase to what finding 7 named,
@@ -572,7 +572,7 @@ coordinator to spawn a "generic per-role agent" when a named role agent exists.
 
 ### Phase 6 — `Workflow` escalation rung
 
-- [ ] **T6.1** Per OQ-4, add one paragraph to `parallel-impl:54-58` naming the
+- [x] **T6.1** Per OQ-4, add one paragraph to `parallel-impl:54-58` naming the
   `Workflow` tool as a third escalation rung above Fleet / agent-team mode,
   with the constraint that it requires explicit developer opt-in, cannot be
   auto-invoked, and is Claude-Code-only (Copilot's analogue is `/fleet`,

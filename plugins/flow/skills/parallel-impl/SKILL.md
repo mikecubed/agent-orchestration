@@ -58,9 +58,11 @@ Give the implementer a scoped prompt with the exact task, files, TDD constraints
 
 ### Escalation: Fleet / Agent Team Mode
 
-Treat any higher-cost orchestration mode the runtime offers (a Fleet command, Claude Code agent teams) as an explicit, developer-approved escalation, not the default. Default to standard per-role agents. Escalate only when there are more than 2 clearly independent ready tracks, each track has enough local context that repeated handoffs would be inefficient, specialized sub-roles would materially improve throughput or review quality, and the developer confirms the extra token spend is worth it — explain the rationale and ask before switching.
+Treat any higher-cost orchestration mode the runtime offers (a Fleet command, Claude Code agent teams) as an explicit, developer-approved escalation, not the default. Default to standard per-role agents. Escalate only when there are more clearly independent ready tracks than the concurrency cap allows, each track has enough local context that repeated handoffs would be inefficient, specialized sub-roles would materially improve throughput or review quality, and the developer confirms the extra token spend is worth it — explain the rationale and ask before switching.
 
 When approved, preserve the same role separation, assign one clear owner per track, keep reviewer authority independent from implementers, and fall back to standard agents if coordination overhead becomes noisy or ambiguous.
+
+**Claude Code only — the `Workflow` tool.** For large batches whose track list is already known, Claude Code's `Workflow` tool is a further rung: it pipelines tracks through implement-then-review stages deterministically, with schema-validated returns and resume-from-cache after a failure. It requires explicit developer opt-in and cannot be invoked on the coordinator's own initiative — offer it, never assume it. If approved, carry this skill's caps **inside the script**: `Workflow`'s own concurrency limit is `min(16, cores-2)`, far above `max-parallel-tracks`, so a workflow that inherits the runtime default will burn quota several times faster than Core Rule 4 intends. Copilot CLI has no equivalent; its nearest analogue is `/fleet`, already covered above.
 
 ### Model Selection
 
