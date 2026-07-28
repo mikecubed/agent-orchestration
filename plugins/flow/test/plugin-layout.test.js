@@ -143,7 +143,7 @@ describe('flow skills layout', () => {
 
       assert.doesNotMatch(text, /generic per-role agents/i,
         `${skill} must not tell Copilot CLI to spawn generic agents — it resolves the same flow:* role agents Claude Code does`);
-      assert.match(text, /Both runtimes resolve these plugin-qualified names|both runtimes resolve/i,
+      assert.match(text, /both runtimes resolve/i,
         `${skill} must state that role agents resolve on both runtimes`);
     }
   });
@@ -227,8 +227,10 @@ describe('flow skills layout', () => {
     assert.match(implementer, /Stay in scope/);
     assert.match(implementer, /Work inside your assigned worktree, by absolute path/,
       'implementer must route file and git operations through its assigned worktree path — the coordinator cannot set its working directory');
-    assert.match(implementer, /`EnterWorktree` will refuse a path outside/,
+    assert.match(implementer, /`EnterWorktree` will refuse a\s+path outside/,
       'implementer must know EnterWorktree refuses external paths, so the refusal is not treated as a blocker');
+    assert.match(implementer, /On Claude Code specifically/,
+      'the EnterWorktree note must be scoped to Claude Code — Copilot has no such tool');
 
     assert.equal(frontmatterValue(reviewer, 'name'), 'reviewer');
     assert.equal(frontmatterValue(reviewer, 'model'), 'opus');
@@ -526,8 +528,8 @@ describe('flow skills layout', () => {
       'parallel-impl must cap concurrent top-tier reviewers, not just implementers');
     assert.match(text, /`Workflow` tool/,
       'parallel-impl must name the Workflow escalation rung');
-    assert.match(text, /min\(16, cores-2\)/,
-      'the Workflow rung must state that its native concurrency limit exceeds this skill\'s caps and must be overridden in-script');
+    assert.match(text, /carry this skill's caps \*\*inside the script\*\*/,
+      'the Workflow rung must require this skill\'s caps to be carried in-script rather than inheriting the runtime default');
     assert.doesNotMatch(text, /more than 2 clearly independent ready tracks/i,
       'the escalation trigger must track the configured cap, not a hardcoded 2');
     assert.match(text, /committed and pushed/i);
@@ -557,7 +559,8 @@ describe('flow skills layout', () => {
     const text = readText(ROOT, path.join('skills', 'swarm', 'SKILL.md'));
     const guide = readText(ROOT, path.join('docs', 'workflow-usage-guide.md'));
 
-    assert.match(text, /soft budget → stall evidence → same-agent rescue\/escalation → hard budget → stopped/i);
+    assert.match(text, /working → stall suspected → nudge → rescue or stop/i,
+      'swarm must cite the same lifecycle parallel-impl actually defines');
     assert.match(text, /prefer same-agent continuation in the same domain and context first/i);
     assert.match(text, /`SendMessage`/,
       'swarm must name the mechanism that reaches a spawned domain agent between turns');
@@ -774,12 +777,18 @@ describe('flow skills layout', () => {
       'the resolution chain must lead with runtime-native config, which the runtime enforces');
     assert.match(selection, /project-scoped/i,
       'models.yaml must be justified by its project scope, since native config is user-scoped');
-    assert.match(selection, /does \*\*not\*\* surface\s+plugin-provided role agents/,
+    assert.match(selection, /does \*\*not\*\* surface[\s\S]{0,40}?plugin-provided role\s+agents/,
       'model-selection must record that Copilot /subagents cannot retune flow:* roles');
     for (const skill of ['parallel-impl', 'pr-resolve', 'plan', 'swarm', 'map-codebase']) {
       const text = readText(ROOT, path.join('skills', skill, 'SKILL.md'));
-      assert.doesNotMatch(text, /subagents tuned through `\/subagents`|effort set through `\/subagents`/,
-        `${skill} must not send Copilot users to /subagents to retune role agents — it does not list them`);
+
+      if (/\/subagents/.test(text)) {
+        assert.match(text, /does not surface plugin-provided role agents|rather than `\/subagents`, which does not surface plugin agents/,
+          `${skill} mentions /subagents, so it must also say it does not surface plugin-provided role agents`);
+      }
+
+      assert.match(text, /\.copilot\/models\.yaml/,
+        `${skill} must name the file Copilot users actually use for per-role overrides`);
     }
     assert.match(selection, /`xhigh`/,
       'effort guidance must name the values above high rather than saying "beyond high"');
@@ -793,6 +802,23 @@ describe('flow skills layout', () => {
       'the matrix must permit a recorded per-item tier escalation');
   });
 
+  it('keeps debug\'s context-hygiene checkpoint mandatory while the reset stays optional', () => {
+    const text = readText(ROOT, path.join('skills', 'debug', 'SKILL.md'));
+
+    assert.match(text, /\*\*Mandatory\*\* — write ALL current state/,
+      'the SESSION.md write at the checkpoint must stay mandatory');
+    assert.match(text, /DO-NOT-RETRY/,
+      'ruled-out hypotheses must be recorded as DO-NOT-RETRY');
+    assert.match(text, /\*\*offer\*\* a fresh session/,
+      'the fresh session must be offered, not imposed');
+    assert.match(text, /may decline/i,
+      'the developer must be able to decline the reset');
+    assert.doesNotMatch(text, /Begin a fresh session loading only the allowed context/,
+      'the Required Gates section must not still mandate the restart Core Rule 3 now offers');
+    assert.doesNotMatch(text, /mandatory context-hygiene pause-and-resume/,
+      'the description must not still advertise a mandatory pause-and-resume');
+  });
+
   it('publishes the workflow defaults and durable state contracts with the session boundary update', () => {
     const defaults = readText(ROOT, path.join('docs', 'workflow-defaults-contract.md'));
     const state = readText(ROOT, path.join('docs', 'workflow-state-contract.md'));
@@ -800,6 +826,20 @@ describe('flow skills layout', () => {
 
     assert.match(defaults, /\.flow\/defaults\.json/);
     assert.match(defaults, /Override precedence/);
+
+    // The two concurrency caps are behavioral contracts: the skills state 3,
+    // so the contract doc must not drift back to 2 or drop the review cap.
+    assert.match(defaults, /`max-parallel-tracks`[\s\S]{0,400}?Default: `3`/,
+      'the defaults contract must keep max-parallel-tracks at 3');
+    assert.match(defaults, /`max-parallel-reviews`[\s\S]{0,400}?Default: `3`/,
+      'the defaults contract must keep max-parallel-reviews at 3');
+    assert.match(defaults, /bound \*\*quota burn rate\*\*/,
+      'the defaults contract must state why the caps exist');
+    for (const skill of ['parallel-impl', 'pr-resolve']) {
+      const text = readText(ROOT, path.join('skills', skill, 'SKILL.md'));
+      assert.match(text, /max-parallel-tracks`?[\s\S]{0,200}?\*\*3\*\*|default: 3/,
+        `${skill} must agree with the defaults contract on the track cap`);
+    }
     assert.match(defaults, /artifact sink normalization/i);
     assert.match(state, /\.flow\/state\.json/);
     assert.match(state, /automation-mode/);

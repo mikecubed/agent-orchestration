@@ -1,6 +1,6 @@
 ---
 name: debug
-description: Structured four-phase debugging workflow (hypothesis → reproduce → isolate → fix) with mandatory context-hygiene pause-and-resume after N failed attempts.
+description: Structured four-phase debugging workflow (hypothesis → reproduce → isolate → fix) with a mandatory context-hygiene checkpoint after N failed attempts.
 ---
 
 > References to plugin documentation files (e.g. `docs/workflow-artifact-templates.md`) refer to the plugin-level `docs/` directory (`../../docs/` relative to this file). Other `docs/` paths (such as artifact output destinations) refer to the target project.
@@ -112,7 +112,7 @@ with:
 sessions. Before forming new hypotheses, scan this section and treat all listed entries as
 definitively ruled out.
 
-### 3. Context hygiene is mandatory after N failures
+### 3. A context-hygiene checkpoint is mandatory after N failures
 
 When the failed-attempt counter reaches `max-failed-attempts`:
 
@@ -129,7 +129,11 @@ When the failed-attempt counter reaches `max-failed-attempts`:
 4. Whether resuming fresh or continuing, work from confirmed reproduction steps,
    ruled-out areas (from `## Failed Hypotheses`), the last isolation state, and any
    confirmed-good sub-components. On a fresh session, load **only** those.
-5. Do **not** re-attempt any hypothesis in `## Failed Hypotheses`. This holds in
+5. Resume hypothesis formation from that context — the step-1 stop applies until the
+   checkpoint is written and the reset is accepted or declined, not afterwards.
+   Reset the failed-attempt counter so the next checkpoint lands after another
+   `max-failed-attempts` failures.
+6. Do **not** re-attempt any hypothesis in `## Failed Hypotheses`. This holds in
    every case — it is not conditional on the reset.
 
 ### 4. Fix requires a failing test first
@@ -270,15 +274,16 @@ Write `.agent/SESSION.md` as a complete, schema-compliant document (see
 fields are required:
 - `current-task`: the bug description being investigated
 - `current-phase`: `"context-hygiene-pause"`
-- `next-action`: `"resume in fresh session — load confirmed steps + Failed Hypotheses only"`
+- `next-action`: `"resume with confirmed steps + Failed Hypotheses only"` (add
+  `" — in a fresh session"` when the developer accepted the reset)
 - `workspace`: the active branch or PR reference
 - `last-updated`: current ISO-8601 timestamp
 
 Include all five `##` sections (`Decisions`, `Files Touched`, `Open Questions`, `Blockers`,
 `Failed Hypotheses`), populating `## Failed Hypotheses` with every ruled-out hypothesis
-(DO-NOT-RETRY). Announce the pause. Begin a fresh session loading only the allowed context
-(see Core Rules §3). The fresh session MUST NOT re-attempt any hypothesis in
-`## Failed Hypotheses`.
+(DO-NOT-RETRY). Announce the checkpoint and offer a fresh session (see Core Rules §3); the
+developer may decline and continue in place. Either way, work only from the allowed context,
+and MUST NOT re-attempt any hypothesis in `## Failed Hypotheses`.
 
 ## Required Gates
 

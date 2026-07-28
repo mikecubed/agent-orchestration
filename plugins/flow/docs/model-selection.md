@@ -33,18 +33,20 @@ runtime lets you override that differs, and the difference matters:
 - **Claude Code** — role-agent frontmatter is honoured, and the Agent tool's
   `model` parameter overrides it per call. Native config is the primary lever.
 - **Copilot CLI** — `/subagents` configures `model`, `effortLevel`, and
-  `contextTier` for Copilot's **own** subagent roster; it does **not** surface
-  plugin-provided role agents, so it cannot be used to retune `flow:*` roles.
-  Copilot loads and resolves those agents by their plugin-qualified names, but
-  whether it honours their frontmatter `model` / `effort` is unverified — do
-  not assume it does.
+  `contextTier`, but its picker does **not** surface plugin-provided role
+  agents, so it cannot be used to retune `flow:*` roles interactively. The
+  underlying `subagents.agents.<name>` config key is name-addressed and has
+  not been tested against a plugin-qualified name; if you try it, treat the
+  result as unverified. Copilot loads and resolves these agents by their
+  plugin-qualified names, but whether it honours their frontmatter `model` /
+  `effort` is likewise unverified — do not assume it does.
 
 That asymmetry is why `models.yaml` is kept rather than deprecated. On Claude
 Code it is the second layer, useful because it is **project-scoped**: native
 settings live in a developer's own configuration, so a team wanting its model
 policy committed alongside the code needs a file in the repository. On Copilot
 CLI it is closer to the only lever a project has over `flow:*` role models,
-since `/subagents` does not reach them.
+since the `/subagents` picker does not reach them.
 
 Use native config for how *you* want to run the roles where the runtime
 supports it; use `models.yaml` when the *project* needs a policy every
@@ -110,8 +112,11 @@ Apply effort per role, using values available in both:
   intelligence-sensitive work.
 - **xhigh** — the `pr-ready` final whole-diff reviewer and the swarm
   synthesizer. Both make one judgment over a large surface where a miss is
-  expensive and latency is not the constraint. Note the choice in the
-  workflow artifact.
+  expensive and latency is not the constraint. The shipped role agents
+  declare `effort: high`, and runtime-native frontmatter wins over anything a
+  skill resolves, so raising these to `xhigh` is a deliberate act: set it on
+  the agent definition or as a per-call override, and note the choice in the
+  workflow artifact. Documenting `xhigh` here does not make it happen.
 - **max** — never a default. Offer it only for work that has already resisted
   `xhigh`, state the cost, and proceed on explicit developer confirmation.
 

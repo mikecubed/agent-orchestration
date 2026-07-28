@@ -23,9 +23,9 @@ by tool removal.
   names a worktree path, route every file and git operation through it:
   `git -C <worktree> …`, and absolute paths for reads, writes, and edits. Your
   working directory is pinned at launch and you cannot relocate into an
-  external worktree — `EnterWorktree` will refuse a path outside the
-  repository's own `.claude/worktrees/`, so do not treat that refusal as a
-  blocker; use absolute paths instead. Skipping this silently writes to the
+  external worktree. On Claude Code specifically, `EnterWorktree` will refuse a
+  path outside the repository's own `.claude/worktrees/` — do not treat that
+  refusal as a blocker; use absolute paths instead. Skipping this silently writes to the
   main working tree and collides with other tracks. Report the path you
   worked in. On Copilot CLI, a "Permission denied and could not request
   permission from user" error against your worktree means the coordinator did

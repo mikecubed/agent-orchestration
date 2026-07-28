@@ -217,10 +217,13 @@ absolute paths for reads and writes.
 allowed list, and an external worktree is outside the project directory, so
 every operation against it — including a plain `ls` — is refused with
 "Permission denied and could not request permission from user" until the path
-is allowed. Grant it with `--add-dir <worktree>` at launch or `/add-dir` in
-session, once per track worktree, before launching that track's implementer.
-Skipping this does not degrade gracefully: the track fails on its first file
-operation.
+is allowed. Grant it once per track worktree, after Step 3 creates it and before that
+track's implementer launches. Track worktrees are created mid-session, so
+`/add-dir` is the applicable form; `--add-dir` only helps when the paths are
+known before the session starts. If the runtime will not let the coordinator
+grant the path, stop and ask the developer to run `/add-dir` — do not launch
+the track and hope. Skipping this does not degrade gracefully: the track fails
+on its first file operation.
 
 Do not use per-agent disposable isolation (Claude Code's Agent-tool
 `isolation: "worktree"`) for a named track: it provisions a worktree at a
@@ -254,8 +257,8 @@ Dependencies: task-11 done
 Validation: npm test -- test/api/validators.test.js
 Merge target: feat/api-hardening
 Track branch: wt/api-validation
-Worktree path: ../my-app-wt-api-validation
-Worktree used: ../my-app-wt-api-validation
+Worktree path: /home/dev/my-app-wt-api-validation
+Worktree used: not yet launched
 State: active
 ```
 
@@ -284,8 +287,8 @@ Before launching any agents, verify:
 - invoke `/flow:worktree` or perform an
   equivalent validated worktree-provisioning step so every track gets an
   isolated work surface before implementation starts;
-- every track has a dedicated work surface at a unique path **outside the project directory**, created with `git worktree add ../{repo}-wt-{track} {branch}` in either runtime;
-- in Copilot CLI, each track's worktree path has been allowed with `--add-dir` / `/add-dir` (see Core Rule 6) — without it the track fails on its first file operation;
+- every track has a dedicated work surface at a unique path **outside the project directory**, created with `git worktree add -b {track-branch} ../{repo}-wt-{track} {base-branch}` in either runtime. The `-b` form is required: `git worktree add <path> <branch>` fails with `invalid reference` when the track branch does not exist yet, and with `already used by worktree` when given the integration branch;
+- in Copilot CLI, each track's worktree path has been allowed with `/add-dir` (see Core Rule 6) — without it the track fails on its first file operation;
 - no two tracks share the same working tree.
 
 **Do not launch any agent until all worktrees exist and paths are confirmed.**
@@ -343,7 +346,9 @@ in both runtimes.
    smallest next step it can complete. **Never skip this**: it costs one
    message, preserves the agent's context, and resolves most apparent stalls.
    If it resumes, reset the stall counter and return to *working*. If it
-   reports a blocker, or does not respond, go to *rescue or stop*.
+   reports a blocker, go to *rescue or stop*. If it does not respond, stop it
+   first (`TaskStop`, or Copilot's `/tasks`) and confirm termination — silence
+   alone is not termination, and Core Rule 5 forbids a replacement without it.
 4. **Rescue or stop** —
    prefer same-agent continuation in the same worktree and scope first,
    narrowing scope only when the agent's report proves the original scope

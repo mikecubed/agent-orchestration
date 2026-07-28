@@ -88,6 +88,30 @@ corrections.
 - **Role-agent coverage in the runtime harness** — every role agent is
   asserted to resolve by plugin-qualified name on both CLIs.
 
+### Review follow-ups (adversarial pass on PR #48)
+
+An adversarial review of the branch found defects this release then fixed,
+including one of the same class as its headline bug:
+
+- `parallel-impl` Step 3 stated `git worktree add <path> <branch>`, which fails
+  both ways — `invalid reference` for a not-yet-created track branch,
+  `already used by worktree` for the integration branch. Now the `-b` form.
+- `debug`'s restart change was half-applied: the frontmatter, rule heading,
+  `next-action` value, and Required Gate still mandated the reset that Core
+  Rule 3 had made optional, and declining left no defined continuation path.
+- `swarm` cited a `parallel-impl` stall lifecycle that no longer existed, with
+  the test suite pinning both sides of the contradiction.
+- The Claude half of the runtime harness is not isolated and can pass off a
+  globally installed copy. `CLAUDE_CONFIG_DIR` and `--settings` were both
+  tested as fixes and both fail (the former takes credentials with it), so the
+  limitation is now documented in the script rather than misdescribed as
+  mirroring the isolated Copilot check.
+- The runtime listing check could fail on formatting variance alone; it now
+  accepts an unqualified listing as a reported fallback.
+- `pr-ready` was missed by the runtime-neutrality sweep; `xhigh` was documented
+  where shipped frontmatter silently overrides it; the `/subagents` claim was
+  stated more absolutely than the evidence supports.
+
 ### Notes for existing users
 
 Two behavioral defaults changed: the parallel-track cap (2 → 3) and `debug`'s

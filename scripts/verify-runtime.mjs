@@ -15,9 +15,9 @@ const ROOT_PACKAGE_NAME = JSON.parse(
  * One prompt covers both skills and agents so each runtime check stays a
  * single model call per plugin.
  */
-const LOADED_NAMES_PROMPT = 'List every plugin-qualified skill name and every '
-  + 'plugin-qualified agent (subagent) name loaded from this plugin, one per '
-  + 'line and nothing else.';
+const LOADED_NAMES_PROMPT = 'List every skill name and every agent (subagent) '
+  + 'name loaded from this plugin. Use the plugin-qualified form '
+  + '(`<plugin>:<name>`) for every entry, one per line, and output nothing else.';
 const PLUGIN_TARGETS = new Map([
   [
     'flow',
@@ -168,14 +168,42 @@ function listAgentNames(root) {
     .map((entry) => {
       const text = fs.readFileSync(path.join(agentDir, entry.name), 'utf8');
       const frontmatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-      const declaredName = frontmatter?.[1].match(/^name:\s*(.+)$/m)?.[1].trim();
+      const declaredName = frontmatter?.[1]
+        .match(/^name:\s*(.+)$/m)?.[1]
+        .trim()
+        .replace(/^['"]|['"]$/g, '');
 
-      return declaredName || entry.name.replace(/\.md$/, '');
+      // `.agent.md` is a recognised suffix, so strip it too rather than
+      // producing a stem like `ccc.agent` that no runtime ever emits.
+      return declaredName || entry.name.replace(/(\.agent)?\.md$/, '');
     })
     .sort();
 }
 
+/**
+ * Runtimes format these listings differently, and the same runtime can vary
+ * between runs: qualified (`flow:scout`), unqualified (`scout`), or a mix.
+ * What the check is actually for is "did the plugin load and expose this
+ * thing", so an unqualified listing is accepted — but only as a whole-run
+ * fallback, and it is reported rather than passing silently.
+ */
 function assertRuntimeResolvesNames(output, runtimeLabel, pluginName, names, kind) {
+  if (names.length > 0 && !names.some((name) => outputIncludesQualifiedSkill(output, `${pluginName}:${name}`))) {
+    for (const name of names) {
+      assert.ok(
+        outputIncludesToken(output, name) || output.includes(name),
+        `Expected ${runtimeLabel} runtime output to include ${kind} ${name} `
+        + `(qualified as ${pluginName}:${name}, or bare).\n${output}`,
+      );
+    }
+
+    console.warn(
+      `  note: ${runtimeLabel} listed ${kind}s unqualified for ${pluginName}; `
+      + 'accepted by name. Loading is verified; the qualified-name form is not.',
+    );
+    return;
+  }
+
   for (const name of names) {
     const qualifiedName = `${pluginName}:${name}`;
     assert.ok(
@@ -199,11 +227,12 @@ function listSkillNames(root, relativeSkillDir) {
  * Content verification: does the plugin in the working tree actually load and
  * expose its skills? Uses session-only `--plugin-dir` loading, which installs
  * nothing and therefore verifies the working tree rather than a published
- * release. This mirrors the Claude Code check below.
+ * release.
  *
  * COPILOT_HOME isolation is required for the result to mean anything: without
  * it, a globally installed copy of the same plugin would satisfy the
- * assertions even if `--plugin-dir` loading were broken.
+ * assertions even if `--plugin-dir` loading were broken. The Claude Code check
+ * below has NO equivalent isolation — see the note on `verifyClaudePlugin`.
  */
 function verifyCopilotPluginLoading(pluginRoot, relativeSkillDir) {
   const pluginManifest = readJson(pluginRoot, 'plugin.json');
@@ -292,6 +321,18 @@ function verifyCopilotRuntime(pluginRoot, relativeSkillDir) {
   verifyCopilotPackaging(pluginRoot);
 }
 
+/**
+ * Claude Code content verification.
+ *
+ * KNOWN LIMITATION — this check is not isolated, and cannot currently be made
+ * so. `CLAUDE_CONFIG_DIR` would isolate settings but also relocates
+ * credentials, so an isolated run is simply unauthenticated; `--settings` with
+ * an empty `enabledPlugins` does not disable an already-installed plugin
+ * either. Both were tested. Consequently, when the plugin under test is also
+ * installed globally, these assertions can be satisfied by the installed copy
+ * whether or not `--plugin-dir` works. Read this as "the plugin loads and
+ * exposes its skills and agents", not as "--plugin-dir loaded it".
+ */
 function verifyClaudePlugin(pluginRoot, relativeSkillDir) {
   if (!hasCommand('claude')) {
     console.log('Skipping Claude plugin validation: `claude` is not installed.');

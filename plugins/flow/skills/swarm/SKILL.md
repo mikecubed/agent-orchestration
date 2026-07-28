@@ -225,7 +225,7 @@ For each domain agent:
    - scope boundary — it must not touch files outside its domain;
    - instruction to report blockers immediately rather than expanding scope;
 2. track agent status in SWARM.md;
-3. monitor for progress using the same stall policy as parallel-impl (soft budget → stall evidence → same-agent rescue/escalation → hard budget → stopped).
+3. monitor for progress using the same stall policy as parallel-impl (working → stall suspected → nudge → rescue or stop), and never skip the nudge — it preserves the agent's context and resolves most apparent stalls.
 
 ### 5. Coordinator rescue policy
 
