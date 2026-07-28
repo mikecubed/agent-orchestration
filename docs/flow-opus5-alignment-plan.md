@@ -306,25 +306,25 @@ README / `workflow-usage-guide.md` mirroring rule.
 
 ### Phase 1 — Worktree contradiction (blocking; ship first)
 
-- [ ] **T1.1** `skills/parallel-impl/SKILL.md:234` — replace the
+- [x] **T1.1** `skills/parallel-impl/SKILL.md:234` — replace the
   `isolation: "worktree"` + external-path instruction with the D6 mechanism:
   `/flow:worktree` provisions `../{repo}-wt-{track}` via `git worktree add`;
   the implementer packet instructs the agent to call
   `EnterWorktree({path: "../{repo}-wt-{track}"})` as its **first action**.
   Also update `:158` so `isolation: "worktree"` is described as the
   disposable-surface option, not the per-track option.
-- [ ] **T1.2** `skills/parallel-impl/SKILL.md:413` — reword the checklist item
+- [x] **T1.2** `skills/parallel-impl/SKILL.md:413` — reword the checklist item
   to verify the implementer confirmed entry into its assigned external
   worktree path (evidenced in the track report), not that the coordinator
   chose the path. Update `plugin-layout.test.js:500` in the same commit.
-- [ ] **T1.3** `skills/parallel-impl/SKILL.md:244` and the Step 4 implementer
+- [x] **T1.3** `skills/parallel-impl/SKILL.md:244` and the Step 4 implementer
   packet (`:246`) — add the worktree-entry instruction to the packet field
   list so the implementer receives it, and add the entry confirmation to the
   required track report fields (`:247`).
-- [ ] **T1.4** `agents/implementer.md` — add a contract line: when the packet
+- [x] **T1.4** `agents/implementer.md` — add a contract line: when the packet
   names a worktree path, enter it before any file operation and report the
   path entered. Add a layout assertion for it.
-- [ ] **T1.5** `skills/worktree/SKILL.md` — reconcile with D6: state that
+- [x] **T1.5** `skills/worktree/SKILL.md` — reconcile with D6: state that
   `EnterWorktree`/`ExitWorktree` are the Claude Code session-level mechanisms,
   that `EnterWorktree({path})` accepts worktrees this skill creates, and that
   the runtime's own `.claude/worktrees/` location applies to
@@ -452,7 +452,7 @@ recorded; tests green.
   session-only loading checks as covering "both plugin bundles in Copilot CLI
   and Claude Code" — that becomes true only after T5.2, and should be
   re-checked in T7.3.
-- [ ] **T5.2** Migrate the harness off Copilot's deprecated paths (finding
+- [x] **T5.2** Migrate the harness off Copilot's deprecated paths (finding
   13). Two separate migrations, not one:
   - **`--config-dir` → `COPILOT_HOME`** at `verify-runtime.mjs:149,151,162,181`.
     Mechanical: set the env var on the spawned process instead of passing a

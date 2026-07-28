@@ -46,6 +46,7 @@ Dependencies: <dependency status>
 Validation: <command>
 Track branch: <branch-name>
 Worktree path: <external path outside project root>
+Worktree entered: <path the implementer reported entering | not yet launched>
 State: pending | active | review | revision | merged | rescue | serialized | escalated | blocked | abandoned
 Validation outcome: pass | fail | partial | not-run
 Commit status: <committed <sha> | not yet committed | intentionally uncommitted — reason>

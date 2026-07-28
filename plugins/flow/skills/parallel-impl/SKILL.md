@@ -155,7 +155,7 @@ not run alongside it.
 
 ### 6. Temporary work surfaces are disposable, not permanent state
 
-If the workflow uses worktrees, branches, or other sandboxes (in Claude Code, use the Agent tool with `isolation: "worktree"` — it auto-cleans if no changes are made):
+If the workflow uses worktrees, branches, or other sandboxes:
 
 1. treat the integration **feature branch** as the long-lived review surface that
    will eventually back the PR;
@@ -175,6 +175,17 @@ Every implementer track must run in its **own git worktree outside the project
 directory**, such as `../{repo}-wt-{track}`. Do not run parallel implementers in
 the main project working tree or inside nested directories beneath the project
 root; that increases the risk of index and branch-state corruption.
+
+The coordinator provisions the worktree; the implementer enters it. The
+coordinator cannot set a spawned agent's working directory, so the track packet
+must name the worktree path and the implementer must move into it as its first
+action — in Claude Code via `EnterWorktree` with the `path` of the worktree
+`/flow:worktree` created, in Copilot CLI by working from that absolute path.
+Do not use per-agent disposable isolation (Claude Code's Agent-tool
+`isolation: "worktree"`) for a named track: it provisions a worktree at a
+location the runtime chooses, which cannot satisfy the external-path rule above
+and leaves no durable surface to merge from. Disposable isolation is for
+single-agent throwaway work — see `/flow:worktree` for the boundary.
 
 ### 7. Continue until the batch is actually complete
 
@@ -203,6 +214,7 @@ Validation: npm test -- test/api/validators.test.js
 Merge target: feat/api-hardening
 Track branch: wt/api-validation
 Worktree path: ../my-app-wt-api-validation
+Worktree entered: ../my-app-wt-api-validation
 State: active
 ```
 
@@ -231,7 +243,7 @@ Before launching any agents, verify:
 - invoke `/flow:worktree` or perform an
   equivalent validated worktree-provisioning step so every track gets an
   isolated work surface before implementation starts;
-- every track has a dedicated work surface at a unique path **outside the project directory** — Copilot CLI: `git worktree add ../{repo}-wt-{track} {branch}`; Claude Code: Agent tool with `isolation: "worktree"` and an external worktree path;
+- every track has a dedicated work surface at a unique path **outside the project directory**, created with `git worktree add ../{repo}-wt-{track} {branch}` in either runtime;
 - no two tracks share the same working tree.
 
 **Do not launch any agent until all worktrees exist and paths are confirmed.**
@@ -243,8 +255,8 @@ For each track:
 1. choose the execution mode — standard scoped agents by default, Fleet or agent-team mode only for explicitly approved, high-leverage tracks;
 2. create or confirm the dedicated external worktree for this track (from the pre-flight gate above);
 3. create or update a durable track report using the template in `docs/workflow-artifact-templates.md`, initializing every field the template defines (see Core Rule 6 and the Example above for the field set);
-4. provide the implementer with exact task IDs, exact files or modules, the worktree path to operate in, TDD expectations, concise quality expectations (DRY, SOLID where it fits, low cyclomatic complexity), reuse constraints, validation commands, and an instruction to stay within scope;
-5. require the track to report files changed, tests added or updated, validation performed, uncertainties or blockers, and the commit SHA when the track branch reaches a reviewable checkpoint.
+4. provide the implementer with exact task IDs, exact files or modules, the worktree path to operate in **plus an instruction to enter it before touching any file** (Claude Code: `EnterWorktree` with that `path`; Copilot CLI: work from that absolute path), TDD expectations, concise quality expectations (DRY, SOLID where it fits, low cyclomatic complexity), reuse constraints, validation commands, and an instruction to stay within scope;
+5. require the track to report the worktree path it entered, files changed, tests added or updated, validation performed, uncertainties or blockers, and the commit SHA when the track branch reaches a reviewable checkpoint.
 
 Track implementers should commit their scoped work on their track branch when a
 track reaches a clean, reviewable state. Do not leave completed track work
@@ -410,7 +422,7 @@ Any failing item blocks the "batch complete" declaration.
 - [ ] Track branch is merged to the integration target — PASS / FAIL
 - [ ] Track-local validation commands ran and exited 0 — PASS / FAIL
 - [ ] Changed files are within the track's declared scope (no out-of-scope files modified) — PASS / FAIL
-- [ ] Track work ran in a dedicated external worktree path outside the project directory — PASS / FAIL
+- [ ] The implementer reported entering the dedicated external worktree path assigned to this track, outside the project directory — PASS / FAIL
 - [ ] Completed track work is committed on the track branch (or the exception is recorded) — PASS / FAIL
 
 **Integration gate (whole batch)**

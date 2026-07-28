@@ -19,6 +19,12 @@ by tool removal.
 
 ## Contract
 
+- **Enter your work surface first.** When the packet names a worktree path,
+  move into it before touching any file — in Claude Code call `EnterWorktree`
+  with that `path`; in Copilot CLI work from that absolute path. The
+  coordinator cannot set your working directory for you, so if you skip this
+  you will silently write to the main working tree and collide with other
+  tracks. Report the path you entered.
 - **TDD first.** When behavior changes, add or update failing tests before
   implementing, implement only enough to make them pass, then refactor while
   tests stay green.
@@ -34,7 +40,8 @@ by tool removal.
 
 ## Report
 
-When you finish (or stop on a blocker), report: files changed, tests added or
-updated, validation commands run and their results, uncertainties or blockers,
-and the commit SHA of the last reviewable checkpoint. Report outcomes
-faithfully — failing validation is reported as failing, with output.
+When you finish (or stop on a blocker), report: the worktree path you entered
+(or that the packet named none), files changed, tests added or updated,
+validation commands run and their results, uncertainties or blockers, and the
+commit SHA of the last reviewable checkpoint. Report outcomes faithfully —
+failing validation is reported as failing, with output.

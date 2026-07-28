@@ -214,6 +214,10 @@ describe('flow skills layout', () => {
       'implementer must document its deliberate full-toolset policy');
     assert.match(implementer, /TDD first/);
     assert.match(implementer, /Stay in scope/);
+    assert.match(implementer, /Enter your work surface first/,
+      'implementer must enter its assigned worktree before writing — the coordinator cannot set its working directory');
+    assert.match(implementer, /EnterWorktree/,
+      'implementer must name the Claude Code mechanism for entering an assigned worktree');
 
     assert.equal(frontmatterValue(reviewer, 'name'), 'reviewer');
     assert.equal(frontmatterValue(reviewer, 'model'), 'opus');
@@ -497,7 +501,11 @@ describe('flow skills layout', () => {
     assert.match(text, /PR has been created or updated/i);
     assert.match(text, /\/flow:pr-publish/);
     assert.match(text, /local-only execution/i);
-    assert.match(text, /Track work ran in a dedicated external worktree path outside the project directory/i);
+    assert.match(text, /reported entering the dedicated external worktree path assigned to this track/i);
+    assert.match(text, /EnterWorktree/,
+      'parallel-impl must name the mechanism an implementer uses to enter its assigned worktree');
+    assert.doesNotMatch(text, /isolation: "worktree"[^.]*external worktree path/i,
+      'parallel-impl must not pair Agent-tool worktree isolation with a caller-chosen external path — the Agent tool has no path parameter');
     assert.match(templates, /Track branch:/);
     assert.match(templates, /Worktree path: <external path outside project root>/);
     assert.match(templates, /Commit status:/);
