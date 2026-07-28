@@ -765,6 +765,34 @@ describe('flow skills layout', () => {
     assert.match(text, /never mandatory|never.*block.*lifecycle/i);
   });
 
+  it('documents both model-config layers, the per-runtime effort ranges, and the fork hazard', () => {
+    const selection = readText(ROOT, path.join('docs', 'model-selection.md'));
+    const template = readText(ROOT, path.join('docs', 'models-config-template.md'));
+    const prResolve = readText(ROOT, path.join('skills', 'pr-resolve', 'SKILL.md'));
+
+    assert.match(selection, /Runtime-native role config/,
+      'the resolution chain must lead with runtime-native config, which the runtime enforces');
+    assert.match(selection, /project-scoped/i,
+      'models.yaml must be justified by its project scope, since native config is user-scoped');
+    assert.match(selection, /does \*\*not\*\* surface\s+plugin-provided role agents/,
+      'model-selection must record that Copilot /subagents cannot retune flow:* roles');
+    for (const skill of ['parallel-impl', 'pr-resolve', 'plan', 'swarm', 'map-codebase']) {
+      const text = readText(ROOT, path.join('skills', skill, 'SKILL.md'));
+      assert.doesNotMatch(text, /subagents tuned through `\/subagents`|effort set through `\/subagents`/,
+        `${skill} must not send Copilot users to /subagents to retune role agents — it does not list them`);
+    }
+    assert.match(selection, /`xhigh`/,
+      'effort guidance must name the values above high rather than saying "beyond high"');
+    assert.match(selection, /`none`, `minimal`/,
+      'effort guidance must state that Copilot exposes levels below the plugin floor');
+    assert.match(selection, /Never fork the reviewer/i,
+      'the fork independence hazard must be stated in the canonical reference');
+    assert.match(prResolve, /never fork a reviewer/i,
+      'pr-resolve must repeat the fork prohibition where it suggests forking triage');
+    assert.match(selection, /Per-task escalation/,
+      'the matrix must permit a recorded per-item tier escalation');
+  });
+
   it('publishes the workflow defaults and durable state contracts with the session boundary update', () => {
     const defaults = readText(ROOT, path.join('docs', 'workflow-defaults-contract.md'));
     const state = readText(ROOT, path.join('docs', 'workflow-state-contract.md'));

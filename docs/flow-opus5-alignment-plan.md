@@ -90,9 +90,10 @@ Verified against Copilot CLI 1.0.69 (see §3):
    `~/.copilot/` are the plugin's own cached skill files. Copilot's *native*
    per-role selection is `subagents.agents.<agent-name>` in config, carrying
    `model`, `effortLevel`, and `contextTier` (each accepting `"inherit"`),
-   configured via the `/subagents` command. The plugin's entire Copilot
-   model-resolution chain routes around a mechanism that already exists and is
-   keyed on exactly the thing the plugin already ships: named role agents.
+   configured via the `/subagents` command. **Corrected 2026-07-28:** that
+   mechanism covers Copilot's *own* subagent roster and does not surface
+   plugin-provided role agents, so it cannot retune `flow:*` roles — see §3.
+   `models.yaml` remains the per-role lever on Copilot.
 
 10. **Role-agent naming is already runtime-neutral.** Copilot resolves the
     plugin's agents as `flow:implementer`, `flow:reviewer`, `flow:scout`,
@@ -106,8 +107,8 @@ Verified against Copilot CLI 1.0.69 (see §3):
     accepts seven effort levels (`none | minimal | low | medium | high | xhigh
     | max`); Claude Code accepts five (`low`…`max`). `model-selection.md` names
     two. Separately, Copilot's per-subagent `contextTier`
-    (`default | long_context`) is a real quality lever for reviewers on large
-    diffs and for the swarm synthesizer, and no skill or doc mentions it.
+    (`default | long_context`) is a real quality lever, but it is unreachable
+    for plugin role agents (§3), so T3.2 was dropped and no skill documents it.
 
 12. **Both runtimes have subagent management, so the rescue runtime-split
     largely collapses.** Copilot has `/tasks` ("View and manage tasks
@@ -291,14 +292,30 @@ resolve (it cannot grant itself path access).
 | Subagent and parallel-execution management | `copilot help commands`: `/tasks` — "View and manage tasks (subagents and shell commands)"; `/fleet` — "Enable fleet mode for parallel subagent execution" |
 | Harness uses deprecated install paths | Install run emitted: "Direct plugin installs (repos, URLs, local paths) are deprecated. Only plugin@marketplace installs will be supported in a future release." and "`--config-dir` is deprecated. Use the COPILOT_HOME environment variable instead." |
 
-**Caveat on the agent-name check:** the qualified names came from a model
-response after it globbed `plugins/flow/agents/*`, not from a registry dump.
-The form is consistent with Claude Code and with the skill-name convention the
-existing harness already asserts, but T5.1 should pin it with an assertion
-rather than trusting the one-off. The exact key spelling required under
-`subagents.agents.<agent-name>` (qualified `flow:implementer` vs. bare
-`implementer`) is **not** established and must be confirmed empirically before
-T3.2 ships wording that tells developers what to type.
+**Caveat on the agent-name check — resolved.** T5.1 now pins the qualified
+names with harness assertions on both runtimes, so this no longer rests on a
+one-off model response.
+
+**The `subagents.agents.<agent-name>` question is closed, in the negative
+(maintainer, 2026-07-28).** `/subagents` does **not** list the plugin's role
+agents at all, so there is no key spelling to get right — Copilot's native
+per-subagent config covers its own subagent roster and cannot retune `flow:*`
+roles. Consequences:
+
+1. **T3.2 is dropped, not deferred.** `contextTier` is a real Copilot lever
+   but it is unreachable for plugin role agents, so documenting it as a
+   per-role tuning knob would send developers to a screen that does not list
+   the roles.
+2. **D12's justification changes.** `models.yaml` was kept for being
+   project-scoped. On Copilot it turns out to be more than that: it is
+   effectively the *only* per-role lever a project has over `flow:*` models,
+   which retires any lingering case for OQ-5 option (c).
+3. **Finding 9 was half right.** `subagents.agents.<name>` is genuinely
+   Copilot's native mechanism and `models.yaml` is genuinely a plugin
+   invention — but the native mechanism does not reach the objects this
+   plugin ships, so it cannot replace the invention.
+4. Whether Copilot honours role-agent frontmatter `model` / `effort` remains
+   unverified. Docs say so explicitly rather than implying it works.
 
 ---
 
@@ -435,7 +452,7 @@ D8 intact; test-pinned phrases preserved; smoke run recorded in this document.
 
 ### Phase 3 — Model, effort, and delegation hazards (both runtimes)
 
-- [ ] **T3.0** Per OQ-5/D12, restructure the resolution chain in
+- [x] **T3.0** Per OQ-5/D12, restructure the resolution chain in
   `docs/model-selection.md` and `docs/models-config-template.md` to lead with
   each runtime's **native** mechanism — Copilot:
   `subagents.agents.<name>.{model,effortLevel,contextTier}` via `/subagents`;
@@ -445,33 +462,33 @@ D8 intact; test-pinned phrases preserved; smoke run recorded in this document.
   exist: native config is applied by the runtime but user-scoped;
   `models.yaml` is committed to the repo but only applied if the coordinator
   reads it. Preserve the two test-pinned phrases in the template (§4).
-- [ ] **T3.1** `docs/model-selection.md:60-67` — replace the two-level effort
+- [x] **T3.1** `docs/model-selection.md:60-67` — replace the two-level effort
   guidance with the real per-runtime ranges (Claude Code `low`…`max`; Copilot
   `none`…`max`) and one shared policy: `high` default for implementer /
   planner / reviewer / synthesizer; `low` for scouts; `xhigh` for the
   `pr-ready` final whole-diff reviewer and the swarm synthesizer; `max` never a
   default, developer-confirmed only. Note that Copilot's extra `none` /
   `minimal` levels are below the plugin's floor and are not used by any role.
-- [ ] **T3.2** `docs/model-selection.md` — document `contextTier` as a Copilot
-  per-subagent lever: `long_context` for the final whole-diff reviewer and the
-  swarm synthesizer on large surfaces, `inherit` elsewhere. Confirm the
-  `subagents.agents.<agent-name>` key spelling empirically first (§3 caveat).
-- [ ] **T3.3** `docs/model-selection.md` — add per-task escalation: the
+- [-] **T3.2** *Dropped.* `contextTier` is a Copilot per-subagent lever, but
+  `/subagents` does not list plugin-provided role agents, so it cannot tune
+  `flow:*` roles. Documenting it would point developers at a screen that does
+  not contain the roles. See §3.
+- [x] **T3.3** `docs/model-selection.md` — add per-task escalation: the
   coordinator may raise a single track's or fix's implementer to `opus` when
   the scout brief flags it high-ambiguity or cross-cutting, recording the
   reason in the track report. Does not change the default tier (the
   *predecessor plan's* OQ-1, implementer = `sonnet`, stands). Note the D14
   cost: escalating a track to the top tier raises burn rate, so it is a
   per-track exception with a recorded reason, never a standing preference.
-- [ ] **T3.4** `docs/model-selection.md` — add a delegation-hazards section:
+- [x] **T3.4** `docs/model-selection.md` — add a delegation-hazards section:
   `subagent_type: "fork"` inherits coordinator context; useful for triage
   fan-out where the coordinator has already read the surface; **never** for
   the reviewer, structured-check, or final-reviewer roles, because it destroys
   the independence those roles exist to provide. Claude-Code-specific; state
   it as such so a Copilot reader is not hunting for a `fork` it does not have.
-- [ ] **T3.5** `pr-resolve` Step 2 — note `fork` as an option for triage
+- [x] **T3.5** `pr-resolve` Step 2 — note `fork` as an option for triage
   fan-out across many threads, with a pointer to T3.4's prohibition.
-- [ ] **T3.6** `skills/debug/SKILL.md:115-129` — per OQ-2, make the fresh
+- [x] **T3.6** `skills/debug/SKILL.md:115-129` — per OQ-2, make the fresh
   session an escalation the developer may decline; keep the SESSION.md write
   and the DO-NOT-RETRY list mandatory. The announcement at `:122` changes from
   a statement ("Starting fresh session…") to an offer; the "must never be
@@ -616,7 +633,7 @@ coordinator to spawn a "generic per-role agent" when a named role agent exists.
 | Collapsing the budget machine (T2.3) loses a real invariant | D8 enumerates the invariants; all four test-pinned phrases are preserved verbatim and asserted. Rewrite is subtractive on choreography only. |
 | Runtime capabilities shift again before release | §3 records the exact evidence and date, so the next evaluation can diff against it rather than re-deriving. D9 accepts current-runtime targeting. |
 | Copilot CLI path degrades while the Claude Code path improves | D11 makes both first-class; Phase 5 is Copilot-specific work, not an afterthought; `validate:runtime` covers both in T7.1 and gains role-agent assertions in T5.1. |
-| `subagents.agents.<name>` key spelling is wrong in shipped docs | §3 flags it as unestablished; T3.2 requires empirical confirmation before wording ships. Getting this wrong means developers type a key Copilot silently ignores. |
+| ~~`subagents.agents.<name>` key spelling is wrong in shipped docs~~ | **Resolved by dropping the mechanism.** `/subagents` does not list plugin-provided role agents at all, so there is no key to spell. T3.2 dropped; docs now say `models.yaml` is the per-role lever on Copilot. |
 | Demoting `models.yaml` (D12) breaks projects that already use it | OQ-5 resolved to option (b): demote, don't remove. Existing files keep working as the project-scoped override layer. |
 | Raising the track cap 2 → 3 increases quota burn faster than intended | T2.6 bounds concurrent top-tier reviewers in the same change, so the raise does not compound. If burn is still too fast in practice, `max-parallel-tracks` is a defaults-contract key — lowering it is a one-line project override, not a plugin change. |
 | The new `max-parallel-reviews` cap starves review throughput on wide batches | A queued review is delayed, not skipped; the coverage-first contract is untouched. Default matches the track cap, so a batch can always review as fast as it implements. |

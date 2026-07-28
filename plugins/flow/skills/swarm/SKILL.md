@@ -56,7 +56,7 @@ Use separate roles for:
 
 The coordinator shares the SWARM.md factual brief with all agents. The coordinator does **not** share one agent's conclusions or assessments with another agent before synthesis; only factual context (file lists, task boundaries, validation commands, known dependencies) flows between roles.
 
-Run the scout on the plugin's `flow:scout` agent, domain agents at the domain tier from the table below, the synthesizer on `flow:synthesizer`, and the reviewer on `flow:reviewer` (read-only tools). Both runtimes resolve these plugin-qualified names; they differ only in spawn mechanics, with Claude Code using the Agent tool — where the built-in `Explore` agent is an equally good scout for pure search — and Copilot CLI spawning subagents tuned through `/subagents`, including its `/fleet` mode for parallel execution.
+Run the scout on the plugin's `flow:scout` agent, domain agents at the domain tier from the table below, the synthesizer on `flow:synthesizer`, and the reviewer on `flow:reviewer` (read-only tools). Both runtimes resolve these plugin-qualified names; they differ only in spawn mechanics, with Claude Code using the Agent tool — where the built-in `Explore` agent is an equally good scout for pure search — and Copilot CLI spawning subagents, including its `/fleet` mode for parallel execution. Copilot's `/subagents` does not surface plugin-provided role agents, so per-role overrides there go in `.copilot/models.yaml`.
 
 ### Token Budget by Mode
 

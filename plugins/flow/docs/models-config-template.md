@@ -14,6 +14,22 @@ These files are optional. If no project model config exists, the workflows use
 their baked-in defaults silently rather than prompting on first use. Create a
 config file only when you want persistent overrides for the project.
 
+**On Claude Code, check whether runtime-native config fits better first.**
+Role agents carry `model` and `effort` in their own frontmatter and Claude
+Code honours it, with the Agent tool's `model` parameter overriding per call.
+That is the better place for *your own* preferences.
+
+**On Copilot CLI this file matters more.** `/subagents` tunes Copilot's own
+subagent roster and does not surface plugin-provided role agents, so it cannot
+retune `flow:*` roles — `models.yaml` is effectively the project's per-role
+lever there.
+
+Either way, `models.yaml` earns its place when the **project** needs the
+policy rather than the person: it lives in the repository, so every
+contributor picks it up and it travels with the code. The trade-off is that it
+applies only when the coordinator reads it. See `docs/model-selection.md` for
+the full explanation.
+
 **Defaults are tiers, not versions.** The baked-in defaults always resolve to
 the latest model of each tier in the active runtime, so an absent key never
 goes stale. Put a value in this file for one of two reasons:

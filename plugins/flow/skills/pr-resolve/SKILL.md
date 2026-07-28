@@ -36,7 +36,7 @@ Before you start, identify:
 
 Use separate roles: an **implementer** that makes accepted fixes, and a **reviewer** that inspects each fix and the final integrated result.
 
-Spawn each role as the plugin's named role agent — `flow:implementer` for fixes, `flow:reviewer` for review (read-only tools — the separation is structural). Both runtimes resolve these plugin-qualified names; they differ only in spawn mechanics, with Claude Code using the Agent tool and Copilot CLI spawning subagents tuned through `/subagents`. Pass the implementer the exact fix scope and constraints, and the reviewer the resulting diff and the review criteria.
+Spawn each role as the plugin's named role agent — `flow:implementer` for fixes, `flow:reviewer` for review (read-only tools — the separation is structural). Both runtimes resolve these plugin-qualified names; they differ only in spawn mechanics, with Claude Code using the Agent tool and Copilot CLI spawning subagents. Copilot's `/subagents` does not surface plugin-provided role agents, so per-role overrides there go in `.copilot/models.yaml`. Pass the implementer the exact fix scope and constraints, and the reviewer the resulting diff and the review criteria.
 
 Both roles may receive the discovery brief (see Workflow Step 1) as factual context — file lists, task boundaries, validation commands, and comparison baseline. Do not pass one role's conclusions or assessments to the other; the reviewer must form an independent judgment from the diff.
 
@@ -274,6 +274,8 @@ Then decide the **action** — fix, decline, or clarify first — using these de
 - **unclear evidence or ownership** -> clarify first.
 
 Process accepted items in this default priority order: security issues, correctness issues, contract mismatches, missing or weak tests, architecture concerns, then lower-priority polish.
+
+On a large review surface, triage can be fanned out. In Claude Code this is the one place `subagent_type: "fork"` fits — the coordinator has already read the threads, and a fork inherits that context instead of re-reading it. Fan out triage only; **never fork a reviewer**, whose entire value is judging the diff independently of the coordinator's conclusions (see `docs/model-selection.md`, "Delegation hazards").
 
 ### SESSION.md write — triage complete
 

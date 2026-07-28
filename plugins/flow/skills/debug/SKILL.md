@@ -117,16 +117,20 @@ definitively ruled out.
 When the failed-attempt counter reaches `max-failed-attempts`:
 
 1. Stop forming new hypotheses.
-2. Write ALL current state to `.agent/SESSION.md`, including every ruled-out hypothesis in
-   `## Failed Hypotheses` marked DO-NOT-RETRY.
-3. Announce the pause to the developer: "Context hygiene pause — [N] hypotheses failed.
-   Saved to SESSION.md. Starting fresh session with only confirmed facts and ruled-out paths."
-4. In the resumed session, load ONLY:
-   - confirmed reproduction steps;
-   - ruled-out areas (from `## Failed Hypotheses`);
-   - last isolation state;
-   - any confirmed-good sub-components.
-5. Do **not** re-attempt any hypothesis in `## Failed Hypotheses`.
+2. **Mandatory** — write ALL current state to `.agent/SESSION.md`, including every
+   ruled-out hypothesis in `## Failed Hypotheses` marked DO-NOT-RETRY. This is the
+   part that carries the value: it is what stops the same dead end being explored
+   twice, in this session or a later one.
+3. Report the checkpoint to the developer: "[N] hypotheses failed, all saved to
+   SESSION.md as DO-NOT-RETRY." Then **offer** a fresh session — repeated failures
+   often mean the accumulated context is now working against you, and a reset that
+   loads only confirmed facts frequently succeeds where continuing does not.
+   The developer may decline; if they do, continue in place.
+4. Whether resuming fresh or continuing, work from confirmed reproduction steps,
+   ruled-out areas (from `## Failed Hypotheses`), the last isolation state, and any
+   confirmed-good sub-components. On a fresh session, load **only** those.
+5. Do **not** re-attempt any hypothesis in `## Failed Hypotheses`. This holds in
+   every case — it is not conditional on the reset.
 
 ### 4. Fix requires a failing test first
 
