@@ -445,10 +445,35 @@ recorded; tests green.
 - [ ] **T5.1** Extend `scripts/verify-runtime.mjs` to assert the **role
   agents** load and resolve under their plugin-qualified names on both
   runtimes, not just the 21 skills. Pins finding 10 and closes the §3 caveat.
+  Note the asymmetry this exposes: the session-only `--plugin-dir` loading
+  check currently exists **only on the Claude side** (`:221`). Copilot's sole
+  working-tree verification today is the install path being deprecated, which
+  is why T5.2 is load-bearing rather than cosmetic. `CLAUDE.md` describes
+  session-only loading checks as covering "both plugin bundles in Copilot CLI
+  and Claude Code" — that becomes true only after T5.2, and should be
+  re-checked in T7.3.
 - [ ] **T5.2** Migrate the harness off Copilot's deprecated paths (finding
-  13): replace `--config-dir` with the `COPILOT_HOME` environment variable,
-  and replace the direct local-path `copilot plugin install` with a
-  `plugin@marketplace` install against the repo's own marketplace manifest.
+  13). Two separate migrations, not one:
+  - **`--config-dir` → `COPILOT_HOME`** at `verify-runtime.mjs:149,151,162,181`.
+    Mechanical: set the env var on the spawned process instead of passing a
+    flag. **Verified working** (isolated config, no warning, exit 0).
+  - **Direct local-path install → session-only `--plugin-dir`** for content
+    verification. *Correction to this plan's first draft, which proposed a
+    `plugin@marketplace` install instead — that is the wrong fix.* A
+    marketplace install resolves from the published GitHub repo, so the
+    harness would verify `main` rather than the working tree, inverting the
+    purpose of a pre-merge gate. Copilot's `--plugin-dir` is a separate,
+    non-deprecated code path that loads the working tree directly, exactly as
+    the Claude side of this same script already does at `:221`.
+    **Verified working**: `copilot --plugin-dir ./plugins/flow -p "…"`
+    resolved all 21 skills plugin-qualified with no deprecation warnings.
+  - Keep the install/list/uninstall round-trip as a **packaging** check on
+    `COPILOT_HOME`, separate from content verification. It still uses a
+    local-path install and will break when marketplace-only lands; at that
+    point it either moves to a published-version marketplace install or is
+    dropped, because by then `--plugin-dir` covers everything that matters
+    pre-merge.
+
   Independent of every other task here — it can land first.
 - [ ] **T5.3** Collapse the obsolete runtime split at `parallel-impl:52` and
   `pr-resolve:39` per D13: name the role agents once, then state only the
