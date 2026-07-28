@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -124,12 +124,25 @@ function tryRun(command, args, options = {}) {
   }
 }
 
+/**
+ * Match a name as a whole token, tolerating the decoration runtimes add to
+ * list output — bullets, backticks, quotes, and trailing punctuation.
+ *
+ * Deliberately NOT a substring test: this plugin ships both `plan` and
+ * `sdd-plan`, so `output.includes('plan')` is satisfied by a listing that
+ * contains only `sdd-plan` and would pass while `plan` is genuinely missing.
+ */
 function outputIncludesToken(output, expectedToken) {
+  const normalize = (token) => token.replace(/^[-*\u2022\s]+/, '').replace(/^[`'"(\[]+|[`'"),.;:\]]+$/g, '');
+
   return output
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
-    .some((line) => line.split(/\s+/).includes(expectedToken));
+    .some((line) => line
+      .split(/\s+/)
+      .map(normalize)
+      .includes(expectedToken));
 }
 
 function outputIncludesQualifiedSkill(output, qualifiedSkillName) {
@@ -191,7 +204,7 @@ function assertRuntimeResolvesNames(output, runtimeLabel, pluginName, names, kin
   if (names.length > 0 && !names.some((name) => outputIncludesQualifiedSkill(output, `${pluginName}:${name}`))) {
     for (const name of names) {
       assert.ok(
-        outputIncludesToken(output, name) || output.includes(name),
+        outputIncludesToken(output, name),
         `Expected ${runtimeLabel} runtime output to include ${kind} ${name} `
         + `(qualified as ${pluginName}:${name}, or bare).\n${output}`,
       );
@@ -305,7 +318,8 @@ function verifyCopilotPackaging(pluginRoot) {
       }
 
       console.warn(
-        `Copilot uninstall skipped for ${pluginName}: CLI reported the plugin missing in isolated config; removing COPILOT_HOME instead.`,
+        `Copilot uninstall skipped for ${pluginName}: CLI reported the plugin `
+        + `not installed under the isolated COPILOT_HOME; removing that directory instead.`,
       );
     }
   });
@@ -365,17 +379,30 @@ function verifyClaudePlugin(pluginRoot, relativeSkillDir) {
   assertRuntimeResolvesNames(loaded, 'Claude', pluginName, agentNames, 'agent');
 }
 
-const requestedPlugins = process.argv.slice(2);
-const targetNames = requestedPlugins.length === 0
-  ? [...PLUGIN_TARGETS.keys()]
-  : requestedPlugins;
+// Exported for unit tests. The name-matching helpers decide whether a runtime
+// listing counts as "this plugin loaded", so their edge cases are worth
+// pinning without spawning a CLI.
+export { outputIncludesToken, outputIncludesQualifiedSkill, listAgentNames };
 
-for (const targetName of targetNames) {
-  const target = PLUGIN_TARGETS.get(targetName);
+function main() {
+  const requestedPlugins = process.argv.slice(2);
+  const targetNames = requestedPlugins.length === 0
+    ? [...PLUGIN_TARGETS.keys()]
+    : requestedPlugins;
 
-  assert.ok(target, `Unknown plugin target: ${targetName}`);
-  verifyCopilotRuntime(target.root, target.copilotSkillDir);
-  verifyClaudePlugin(target.root, target.claudeSkillDir);
+  for (const targetName of targetNames) {
+    const target = PLUGIN_TARGETS.get(targetName);
+
+    assert.ok(target, `Unknown plugin target: ${targetName}`);
+    verifyCopilotRuntime(target.root, target.copilotSkillDir);
+    verifyClaudePlugin(target.root, target.claudeSkillDir);
+  }
+
+  console.log('Runtime verification completed.');
 }
 
-console.log('Runtime verification completed.');
+// Only drive the CLIs when invoked directly, so importing this module for
+// tests does not spawn `copilot` and `claude`.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}
