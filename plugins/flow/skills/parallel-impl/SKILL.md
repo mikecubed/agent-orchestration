@@ -176,11 +176,16 @@ directory**, such as `../{repo}-wt-{track}`. Do not run parallel implementers in
 the main project working tree or inside nested directories beneath the project
 root; that increases the risk of index and branch-state corruption.
 
-The coordinator provisions the worktree; the implementer enters it. The
-coordinator cannot set a spawned agent's working directory, so the track packet
-must name the worktree path and the implementer must move into it as its first
-action — in Claude Code via `EnterWorktree` with the `path` of the worktree
-`/flow:worktree` created, in Copilot CLI by working from that absolute path.
+The coordinator provisions the worktree; the implementer works inside it by
+**absolute path**. A coordinator cannot set a spawned agent's working
+directory, and a spawned agent cannot relocate itself into an external
+worktree — Claude Code's `EnterWorktree` accepts an arbitrary registered path
+only from the main session, while an agent whose working directory was pinned
+at launch may enter worktrees beneath the repository's own `.claude/worktrees/`
+and nothing else. So the track packet must name the absolute worktree path and
+require every file and git operation to use it: `git -C <worktree> …`, and
+absolute paths for reads and writes. Verified in both runtimes.
+
 Do not use per-agent disposable isolation (Claude Code's Agent-tool
 `isolation: "worktree"`) for a named track: it provisions a worktree at a
 location the runtime chooses, which cannot satisfy the external-path rule above
@@ -214,7 +219,7 @@ Validation: npm test -- test/api/validators.test.js
 Merge target: feat/api-hardening
 Track branch: wt/api-validation
 Worktree path: ../my-app-wt-api-validation
-Worktree entered: ../my-app-wt-api-validation
+Worktree used: ../my-app-wt-api-validation
 State: active
 ```
 
@@ -255,8 +260,8 @@ For each track:
 1. choose the execution mode — standard scoped agents by default, Fleet or agent-team mode only for explicitly approved, high-leverage tracks;
 2. create or confirm the dedicated external worktree for this track (from the pre-flight gate above);
 3. create or update a durable track report using the template in `docs/workflow-artifact-templates.md`, initializing every field the template defines (see Core Rule 6 and the Example above for the field set);
-4. provide the implementer with exact task IDs, exact files or modules, the worktree path to operate in **plus an instruction to enter it before touching any file** (Claude Code: `EnterWorktree` with that `path`; Copilot CLI: work from that absolute path), TDD expectations, concise quality expectations (DRY, SOLID where it fits, low cyclomatic complexity), reuse constraints, validation commands, and an instruction to stay within scope;
-5. require the track to report the worktree path it entered, files changed, tests added or updated, validation performed, uncertainties or blockers, and the commit SHA when the track branch reaches a reviewable checkpoint.
+4. provide the implementer with exact task IDs, exact files or modules, the **absolute** worktree path to operate in plus an instruction to route every file and git operation through it (`git -C <worktree> …`, absolute paths for reads and writes), TDD expectations, concise quality expectations (DRY, SOLID where it fits, low cyclomatic complexity), reuse constraints, validation commands, and an instruction to stay within scope;
+5. require the track to report the worktree path it worked in, files changed, tests added or updated, validation performed, uncertainties or blockers, and the commit SHA when the track branch reaches a reviewable checkpoint.
 
 Track implementers should commit their scoped work on their track branch when a
 track reaches a clean, reviewable state. Do not leave completed track work
@@ -422,7 +427,7 @@ Any failing item blocks the "batch complete" declaration.
 - [ ] Track branch is merged to the integration target — PASS / FAIL
 - [ ] Track-local validation commands ran and exited 0 — PASS / FAIL
 - [ ] Changed files are within the track's declared scope (no out-of-scope files modified) — PASS / FAIL
-- [ ] The implementer reported entering the dedicated external worktree path assigned to this track, outside the project directory — PASS / FAIL
+- [ ] The implementer reported working in the dedicated external worktree path assigned to this track, outside the project directory, and the main working tree shows no changes from it — PASS / FAIL
 - [ ] Completed track work is committed on the track branch (or the exception is recorded) — PASS / FAIL
 
 **Integration gate (whole batch)**

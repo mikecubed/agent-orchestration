@@ -34,10 +34,11 @@ workflow skills against Opus 5 + current Claude Code found:
 2. **"The coordinator cannot reliably kill or stop a running agent" is now
    false.** Stated as a hard premise at `parallel-impl:133` and
    `pr-resolve:99`. `TaskStop` stops agent-team teammates and named background
-   agents by name or ID. The rules' *conclusions* remain correct for
-   foreground Agent-tool calls (the coordinator is not executing during a
-   blocking call, so it genuinely cannot intervene), but the stated reason is
-   wrong — and a false premise stated to Opus 5 suppresses use of a mechanism
+   agents by name or ID, and T2.4 confirmed that Agent-tool subagents *are*
+   background agents — they return an ID and an explicit continue-via-
+   `SendMessage` affordance. The rules' *conclusions* (never two agents on one
+   track) still hold on their own merits, but the stated reason is simply
+   wrong, and a false premise stated to Opus 5 suppresses use of a mechanism
    that does work.
 
 3. **"The coordinator cannot query a running agent mid-turn" is now false, and
@@ -144,7 +145,7 @@ Verified against Copilot CLI 1.0.69 (see §3):
 
 | # | Decision | Status |
 |---|----------|--------|
-| D6 | **External worktrees stay the rule for named tracks.** The mechanism becomes `git worktree add` (via `/flow:worktree`) + the implementer calling `EnterWorktree({path})` as its first action. `isolation: "worktree"` is reserved for disposable single-agent surfaces, as `skills/worktree/SKILL.md:12` already scopes it. | Accepted — follows from finding 1 |
+| D6 | **External worktrees stay the rule for named tracks.** The coordinator provisions with `git worktree add` (via `/flow:worktree`); the implementer works inside by **absolute path** (`git -C <worktree> …`, absolute reads/writes). `isolation: "worktree"` is reserved for disposable single-agent surfaces, as `skills/worktree/SKILL.md:12` already scopes it. **Revised after T2.4** — the original mechanism had the implementer call `EnterWorktree({path})`, which a subagent cannot do (see §3). | Accepted — follows from finding 1, corrected by T2.4 |
 | D7 | **Runtime-split stays (D3), but the Claude Code path gets the real mechanisms.** Name `SendMessage` for the nudge and `TaskStop` for confirmed termination, rather than describing workarounds. | Accepted — follows from findings 2–3 |
 | D8 | **Rescue invariants are unchanged.** Never two agents on one track; same-agent continuation first; nudge before rescue; one replacement attempt. Only the *reasons* and the *mechanics* change. | Accepted — unchanged contract |
 | D9 | **No backwards compatibility.** Target the current release of both CLIs. Do not branch instructions on runtime version, do not keep fallback paragraphs for older builds, and do not preserve wording solely because an older runtime needed it. | **Locked (maintainer, 2026-07-28)** |
@@ -226,9 +227,39 @@ evaluating session** (Claude Code, 2026-07-28), not from documentation:
 | `model` accepts tier aliases only | Agent tool enum: `sonnet`, `opus`, `haiku`, `fable` |
 | `fork` inherits coordinator context | "`\"fork\"` forks yourself (the fork inherits your full conversation context…)" |
 
-**Unverified end-to-end:** the `EnterWorktree({path})` bridge under D6 is sound
-by the tool's stated contract but has not been executed in a real parallel-track
-run. T2.4 exists to prove it before the wording ships.
+### T2.4 smoke-run results (executed 2026-07-28) — one claim refuted
+
+Two `flow:implementer` tracks were run against this repository with worktrees at
+`../agent-orchestration-wt-smoke-{a,b}`, then merged and validated.
+
+**Refuted: `EnterWorktree({path})` is not available to an implementer.** Both
+tracks independently reported that `EnterWorktree` refused the switch; the same
+path was then entered successfully **from the main session**, so the restriction
+is subagent-specific. The tool contract states it directly: switching by `path`
+works "from agents whose working directory was pinned at launch (subagent
+isolation or explicit cwd)" but "**the target must be a worktree under
+`.claude/worktrees/` of the same repository**." An external worktree is not, so
+a spawned implementer can never enter one. The first draft of D6 read the
+main-session clause and missed the pinned-agent clause.
+
+**Confirmed: absolute-path discipline is sufficient**, and was what both agents
+fell back to unprompted. Verified after the run: each track's files existed only
+in its own worktree, the main working tree stayed clean throughout, each track
+committed on its own branch, TDD order was followed (test first, observed
+failing, then implementation), and declared scope held. Merging both track
+branches into an integration branch produced no conflicts and 8/8 passing tests.
+
+**Confirmed: the `SendMessage` continuation nudge works as findings 2–3 claim.**
+The nudge resumed a completed agent from its transcript and it answered using
+**zero tool calls**, restating its validation command, exact pass/fail counts,
+and implemented function name from memory — i.e. context genuinely survived the
+resume, which is the property the rescue protocol depends on.
+
+**New: Agent-tool subagents run as background agents.** Both tracks returned an
+agent ID with an explicit affordance to continue them via `SendMessage`, and
+`TaskStop` accepts named background agents. Finding 2's hedge that "foreground
+Agent-tool calls are uninterruptible by construction" does not describe current
+Claude Code — T2.1 should drop the hedge rather than preserve it.
 
 ### Copilot CLI (v1.0.69, verified 2026-07-28)
 
@@ -337,10 +368,12 @@ parameter that does not exist; flow tests green.
 ### Phase 2 — Runtime capability claims
 
 - [ ] **T2.1** `parallel-impl:129-155` and `pr-resolve:95-121` (Core Rule 5 /
-  Core Rule 3) — replace the "cannot reliably kill" premise. New framing:
-  foreground Agent-tool calls are uninterruptible *by construction* (the
-  coordinator is not executing); for background or named agents, stop the
-  original with `TaskStop` and confirm termination before replacing it. The
+  Core Rule 3) — replace the "cannot reliably kill" premise. New framing per
+  the T2.4 result: Agent-tool subagents run as background agents, so the
+  coordinator stops one with `TaskStop` and confirms termination before
+  replacing it. Do **not** carry over this plan's earlier hedge about
+  uninterruptible foreground calls — T2.4 showed it does not describe current
+  Claude Code. The
   three termination-confirmation conditions and the never-two-agents
   invariant (D8) are unchanged.
 - [ ] **T2.2** `parallel-impl:261-271` (the runtime note) and `swarm:241` —
@@ -353,7 +386,7 @@ parameter that does not exist; flow tests green.
   machine to four states (working → stall suspected → nudge → rescue or stop),
   preserving all four test-pinned phrases verbatim (§4) and every invariant in
   D8. Add assertions for the `SendMessage` nudge mechanism.
-- [ ] **T2.4** Smoke-validate on a sandbox repo: one two-track `parallel-impl`
+- [x] **T2.4** Smoke-validate on a sandbox repo: one two-track `parallel-impl`
   run exercising `/flow:worktree` → `EnterWorktree({path})` → implementer →
   reviewer → merge, and one nudge delivered via `SendMessage`. Records the
   end-to-end evidence the §3 caveat calls for. **Blocks Phase 1 and 2 merge.**
@@ -534,7 +567,7 @@ coordinator to spawn a "generic per-role agent" when a named role agent exists.
 
 | Risk | Mitigation |
 |------|------------|
-| `EnterWorktree({path})` does not behave as its contract states under subagent isolation | T2.4 smoke run is a merge blocker for Phases 1–2; fallback is prompt-level discipline (absolute paths in the packet) with the `:413` gate reworded accordingly. |
+| ~~`EnterWorktree({path})` does not behave as its contract states under subagent isolation~~ | **Materialized and resolved.** T2.4 refuted the mechanism: a pinned subagent may only enter worktrees under `.claude/worktrees/`. The named fallback — absolute-path discipline in the packet — was adopted, and the run verified it end to end (correct isolation, clean main tree, clean merge). |
 | Collapsing the budget machine (T2.3) loses a real invariant | D8 enumerates the invariants; all four test-pinned phrases are preserved verbatim and asserted. Rewrite is subtractive on choreography only. |
 | Runtime capabilities shift again before release | §3 records the exact evidence and date, so the next evaluation can diff against it rather than re-deriving. D9 accepts current-runtime targeting. |
 | Copilot CLI path degrades while the Claude Code path improves | D11 makes both first-class; Phase 5 is Copilot-specific work, not an afterthought; `validate:runtime` covers both in T7.1 and gains role-agent assertions in T5.1. |
