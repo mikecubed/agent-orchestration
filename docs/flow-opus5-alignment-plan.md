@@ -140,49 +140,73 @@ Verified against Copilot CLI 1.0.69 (see §3):
 
 ---
 
-## 2. Proposed decisions
+## 2. Decisions
 
 | # | Decision | Status |
 |---|----------|--------|
-| D6 | **External worktrees stay the rule for named tracks.** The mechanism becomes `git worktree add` (via `/flow:worktree`) + the implementer calling `EnterWorktree({path})` as its first action. `isolation: "worktree"` is reserved for disposable single-agent surfaces, as `skills/worktree/SKILL.md:12` already scopes it. | Proposed |
-| D7 | **Runtime-split stays (D3), but the Claude Code path gets the real mechanisms.** Name `SendMessage` for the nudge and `TaskStop` for confirmed termination, rather than describing workarounds. | Proposed |
-| D8 | **Rescue invariants are unchanged.** Never two agents on one track; same-agent continuation first; nudge before rescue; one replacement attempt. Only the *reasons* and the *mechanics* change. | Proposed |
+| D6 | **External worktrees stay the rule for named tracks.** The mechanism becomes `git worktree add` (via `/flow:worktree`) + the implementer calling `EnterWorktree({path})` as its first action. `isolation: "worktree"` is reserved for disposable single-agent surfaces, as `skills/worktree/SKILL.md:12` already scopes it. | Accepted — follows from finding 1 |
+| D7 | **Runtime-split stays (D3), but the Claude Code path gets the real mechanisms.** Name `SendMessage` for the nudge and `TaskStop` for confirmed termination, rather than describing workarounds. | Accepted — follows from findings 2–3 |
+| D8 | **Rescue invariants are unchanged.** Never two agents on one track; same-agent continuation first; nudge before rescue; one replacement attempt. Only the *reasons* and the *mechanics* change. | Accepted — unchanged contract |
 | D9 | **No backwards compatibility.** Target the current release of both CLIs. Do not branch instructions on runtime version, do not keep fallback paragraphs for older builds, and do not preserve wording solely because an older runtime needed it. | **Locked (maintainer, 2026-07-28)** |
-| D10 | **Trim only what finding 7 names.** No second general de-prescription pass in this release. | Proposed |
+| D10 | **Trim only what finding 7 names.** No second general de-prescription pass in this release. | Accepted — scope control |
 | D11 | **Copilot CLI remains a first-class runtime.** Every behavioral contract must be expressible on both CLIs. Where mechanisms differ, name both (D3); where they no longer differ, collapse the split rather than preserving it. | **Locked (maintainer, 2026-07-28)** |
-| D12 | **Native runtime config is primary; `models.yaml` is demoted to an override layer.** Copilot honors `subagents.agents.<name>.{model,effortLevel,contextTier}`; Claude Code honors role-agent frontmatter (`model`, `effort`) plus the Agent tool `model` parameter. Both are applied by the runtime. `models.yaml` is applied only if the coordinator remembers to read it, so it stops being the headline mechanism. | Proposed — see OQ-5 |
-| D13 | **Role-agent references become runtime-neutral.** Per finding 10, skills name `flow:implementer` / `flow:reviewer` / `flow:scout` / `flow:synthesizer` once, without a per-runtime split. | Proposed |
+| D12 | **Native runtime config is primary; `models.yaml` is demoted to an override layer.** Copilot honors `subagents.agents.<name>.{model,effortLevel,contextTier}`; Claude Code honors role-agent frontmatter (`model`, `effort`) plus the Agent tool `model` parameter. Both are applied by the runtime. `models.yaml` is applied only if the coordinator remembers to read it, so it stops being the headline mechanism — but it is **kept**, because it is the only *project-scoped* lever: native config is user-scoped (`~/.copilot/settings.json`), and a team wants model policy committed to the repo. | **Locked (maintainer, 2026-07-28)** — OQ-5 option (b) |
+| D13 | **Role-agent references become runtime-neutral.** Per finding 10, skills name `flow:implementer` / `flow:reviewer` / `flow:scout` / `flow:synthesizer` once, without a per-runtime split. | Accepted — follows from finding 10 |
+| D14 | **The concurrency cap exists to bound quota burn rate.** Not runtime capacity (the old, wrong reason), and not review throughput or merge-conflict surface (the reason proposed in this plan's first draft, also wrong). Concurrent agents burn 5-hour and weekly limits in parallel; the cap is what keeps an unattended batch from exhausting them. Every cap decision is evaluated against burn rate first. | **Locked (maintainer, 2026-07-28)** |
 
-### Open questions
+### Open questions — all resolved (maintainer, 2026-07-28)
 
-- **OQ-1 — `max-parallel-tracks` default.** The cap's stated rationale
-  (`parallel-impl:112-113`, "do not launch all tracks at once and hope the
-  runtime can handle it") is now the wrong reason: the runtime does handle it.
-  The real constraints are review throughput and merge-conflict surface.
-  *Proposed:* keep the default at **2**, reframe the rationale. Raising to 3
-  is a maintainer call and is not assumed by any task below.
-- **OQ-2 — `debug` forced restart.** Making the session restart an escalation
-  the developer can decline is a behavioral contract change, not a wording
-  change. *Proposed:* make it optional, keep the DO-NOT-RETRY write mandatory.
-  Needs confirmation before T3.1 lands.
-- **OQ-3 — Supported runtime floor.** **Resolved (maintainer, 2026-07-28):
-  current release only, both CLIs.** See D9. Tasks may delete legacy wording
-  outright instead of guarding it.
-- **OQ-4 — `Workflow` tool exposure.** Whether to name it as a third
-  escalation rung in `parallel-impl` at all. It matches the skill's shape
-  closely (pipeline over tracks, native concurrency cap, schema-validated
-  returns, resume) but requires explicit developer opt-in, cannot be
-  auto-invoked, and **has no Copilot equivalent** — Copilot's nearest analogue
-  is `/fleet`, which the skill already names. *Proposed:* one short paragraph
-  in the existing escalation section, Phase 6, droppable without affecting
-  anything else.
-- **OQ-5 — How far to demote `models.yaml` (D12).** Options: (a) keep it as
-  the documented primary and add the native mechanisms alongside; (b) demote
-  it to an override layer, with native config documented first — *proposed*;
-  (c) remove it entirely and rely on native config only. Option (c) is
-  tempting under D9 but touches 11 skills, two docs, and several pinned test
-  phrases; option (b) gets most of the benefit for a fraction of the blast
-  radius. Needs a decision before T3.1.
+- **OQ-1 — `max-parallel-tracks` default.** **Resolved: raise to 3, and bound
+  concurrent top-tier reviewers.** The maintainer corrected the rationale
+  itself: the cap has never been about runtime capacity, and it is not about
+  review throughput either — *"it's about how fast it burns through 5-hour /
+  weekly limits when not bounded."* See D14. A modest raise is acceptable
+  "as long as we don't make it eat limits too fast," which makes 3 the
+  landing point and forces the read-only exemption question below.
+- **OQ-2 — `debug` forced restart.** **Resolved: make it optional.** The
+  SESSION.md write and the DO-NOT-RETRY failed-hypothesis list stay mandatory;
+  the fresh session becomes an escalation the developer may decline. T3.6 is
+  ungated.
+- **OQ-3 — Supported runtime floor.** **Resolved: current release only, both
+  CLIs.** See D9. Tasks may delete legacy wording outright instead of
+  guarding it.
+- **OQ-4 — `Workflow` tool exposure.** **Resolved: include it.** One paragraph
+  in the existing escalation section, flagged Claude-Code-only and
+  opt-in-required. Phase 6 is no longer optional.
+- **OQ-5 — How far to demote `models.yaml`.** **Resolved: option (b),
+  demote but keep.** See D12. Native config leads; `models.yaml` is documented
+  beneath it as the project-scoped override. The pinned template phrases in §4
+  survive.
+
+### Consequence of D14 — the read-only fan-out exemption needs a bound
+
+`parallel-impl:123-127` exempts read-only fan-out from the cap entirely:
+scouts, reviewers, and discovery passes "may run concurrently without
+consuming implementer slots." That exemption was written under the *runtime
+capacity* rationale, where read-only agents genuinely cost nothing to
+parallelize.
+
+Under D14 it does not survive intact. The reviewer role runs on the **top
+tier at high effort** (`agents/reviewer.md`) — per-agent, it is the most
+expensive thing the workflow spawns, more than the `sonnet` implementers the
+cap governs. Exempting reviewers from a quota-burn cap while capping
+implementers bounds the cheaper half of the system and leaves the more
+expensive half unbounded, which is backwards. Raising implementers 2 → 3
+makes it worse, because each extra track eventually produces another
+concurrent review.
+
+**Decision (follows from D14; maintainer may override):** split the exemption
+by cost tier rather than by write access.
+
+- **Scouts stay exempt.** Cheap tier, low effort, short-lived; serializing
+  them buys nothing.
+- **Concurrent top-tier reviewers get their own cap**, defaulting to the same
+  value as `max-parallel-tracks` (3). A review that has to wait for a slot is
+  a queued review, not a skipped one — the coverage contract is untouched.
+- **Write-bearing implementers**: 3, per OQ-1.
+
+This adds one key to the defaults contract (`concurrency.max-parallel-reviews`)
+and is the only way the 2 → 3 raise does not silently increase burn rate.
 
 ---
 
@@ -333,14 +357,27 @@ parameter that does not exist; flow tests green.
   run exercising `/flow:worktree` → `EnterWorktree({path})` → implementer →
   reviewer → merge, and one nudge delivered via `SendMessage`. Records the
   end-to-end evidence the §3 caveat calls for. **Blocks Phase 1 and 2 merge.**
-- [ ] **T2.5** `parallel-impl:103-118` — reframe the concurrency-cap rationale
-  per OQ-1 (review throughput and merge-conflict surface, not runtime
-  capacity). Default stays 2 unless OQ-1 resolves otherwise. The read-only
-  fan-out exemption at `:123-127` is unchanged and still correct.
+- [ ] **T2.5** `parallel-impl:103-118` — replace the concurrency-cap rationale
+  with D14: the cap bounds **quota burn rate** against 5-hour and weekly
+  limits. Delete "do not launch all tracks at once and hope the runtime can
+  handle it" — the runtime is not the constraint and never was. Raise
+  `max-parallel-tracks` default 2 → 3 per OQ-1.
+- [ ] **T2.6** `parallel-impl:123-127` — rewrite the read-only fan-out
+  exemption per the D14 consequence: scouts stay exempt; concurrent top-tier
+  reviewers get their own cap (`concurrency.max-parallel-reviews`, default 3);
+  the exemption is stated in terms of cost tier, not write access. Keep the
+  "launch independent read-only agents together in a single message" guidance
+  for scouts.
+- [ ] **T2.7** `docs/workflow-defaults-contract.md` — document the new
+  `concurrency.max-parallel-reviews` key and the changed
+  `concurrency.max-parallel-tracks` default, both with the D14 rationale.
+  Audit every other skill that reads a concurrency default (`pr-resolve:122-132`,
+  `swarm`) so the two keys mean the same thing everywhere.
 
 **Acceptance:** no skill states a runtime limitation that the current runtime
-does not have; every rescue invariant from D8 intact; test-pinned phrases
-preserved; smoke run recorded in this document.
+does not have; no skill justifies the cap by runtime capacity; total concurrent
+top-tier agents is bounded, not just implementers; every rescue invariant from
+D8 intact; test-pinned phrases preserved; smoke run recorded in this document.
 
 ### Phase 3 — Model, effort, and delegation hazards (both runtimes)
 
@@ -350,8 +387,10 @@ preserved; smoke run recorded in this document.
   `subagents.agents.<name>.{model,effortLevel,contextTier}` via `/subagents`;
   Claude Code: role-agent frontmatter (`model`, `effort`) plus the Agent tool
   `model` parameter — and demote `models.yaml` to the override layer beneath
-  them. Preserve the two test-pinned phrases in the template (§4). **Gated on
-  OQ-5.**
+  them, keeping it as the project-scoped lever (D12). State plainly why both
+  exist: native config is applied by the runtime but user-scoped;
+  `models.yaml` is committed to the repo but only applied if the coordinator
+  reads it. Preserve the two test-pinned phrases in the template (§4).
 - [ ] **T3.1** `docs/model-selection.md:60-67` — replace the two-level effort
   guidance with the real per-runtime ranges (Claude Code `low`…`max`; Copilot
   `none`…`max`) and one shared policy: `high` default for implementer /
@@ -366,8 +405,10 @@ preserved; smoke run recorded in this document.
 - [ ] **T3.3** `docs/model-selection.md` — add per-task escalation: the
   coordinator may raise a single track's or fix's implementer to `opus` when
   the scout brief flags it high-ambiguity or cross-cutting, recording the
-  reason in the track report. Does not change the default tier (predecessor
-  OQ-1 stands).
+  reason in the track report. Does not change the default tier (the
+  *predecessor plan's* OQ-1, implementer = `sonnet`, stands). Note the D14
+  cost: escalating a track to the top tier raises burn rate, so it is a
+  per-track exception with a recorded reason, never a standing preference.
 - [ ] **T3.4** `docs/model-selection.md` — add a delegation-hazards section:
   `subagent_type: "fork"` inherits coordinator context; useful for triage
   fan-out where the coordinator has already read the surface; **never** for
@@ -378,7 +419,9 @@ preserved; smoke run recorded in this document.
   fan-out across many threads, with a pointer to T3.4's prohibition.
 - [ ] **T3.6** `skills/debug/SKILL.md:115-129` — per OQ-2, make the fresh
   session an escalation the developer may decline; keep the SESSION.md write
-  and DO-NOT-RETRY list mandatory. **Gated on OQ-2.**
+  and the DO-NOT-RETRY list mandatory. The announcement at `:122` changes from
+  a statement ("Starting fresh session…") to an offer; the "must never be
+  retried" rule at `:110-113` is untouched.
 
 **Acceptance:** effort and context-tier values are nameable from the doc alone
 for both runtimes; native config leads and `models.yaml` reads as an override;
@@ -424,13 +467,16 @@ recorded; tests green.
 `validate:runtime` emits no deprecation warnings; no skill tells a Copilot
 coordinator to spawn a "generic per-role agent" when a named role agent exists.
 
-### Phase 6 — Optional: `Workflow` escalation rung
+### Phase 6 — `Workflow` escalation rung
 
 - [ ] **T6.1** Per OQ-4, add one paragraph to `parallel-impl:54-58` naming the
   `Workflow` tool as a third escalation rung above Fleet / agent-team mode,
   with the constraint that it requires explicit developer opt-in, cannot be
   auto-invoked, and is Claude-Code-only (Copilot's analogue is `/fleet`,
-  already named). Droppable.
+  already named). State the D14 cost explicitly: `Workflow`'s own concurrency
+  cap is `min(16, cores-2)`, far above this plugin's caps, so a workflow-mode
+  batch must carry the plugin's cap in the script rather than inheriting the
+  runtime's.
 
 ### Phase 7 — Validation, docs, release
 
@@ -448,9 +494,13 @@ coordinator to spawn a "generic per-role agent" when a named role agent exists.
   worktree instruction and the gate deadlock it caused, false runtime
   capability claims in parallel-impl / pr-resolve / swarm, deprecated Copilot
   install paths in the harness; Changed: nudge and termination mechanics,
-  concurrency-cap rationale, effort guidance, native runtime config promoted
-  over `models.yaml`, runtime-neutral role-agent references; Added: per-task
-  model escalation, Copilot `contextTier` guidance, fork delegation hazard.
+  concurrency-cap rationale (now quota burn rate) and default (2 → 3), effort
+  guidance, native runtime config promoted over `models.yaml`, runtime-neutral
+  role-agent references, `debug` context-hygiene restart now optional; Added:
+  `concurrency.max-parallel-reviews`, per-task model escalation, Copilot
+  `contextTier` guidance, `Workflow` escalation rung, fork delegation hazard.
+  Call out the two behavioral changes a user could be surprised by: the track
+  cap default and the `debug` restart.
 - [ ] **T7.5** Open PR referencing this document.
 
 ---
@@ -464,7 +514,9 @@ coordinator to spawn a "generic per-role agent" when a named role agent exists.
 | Runtime capabilities shift again before release | §3 records the exact evidence and date, so the next evaluation can diff against it rather than re-deriving. D9 accepts current-runtime targeting. |
 | Copilot CLI path degrades while the Claude Code path improves | D11 makes both first-class; Phase 5 is Copilot-specific work, not an afterthought; `validate:runtime` covers both in T7.1 and gains role-agent assertions in T5.1. |
 | `subagents.agents.<name>` key spelling is wrong in shipped docs | §3 flags it as unestablished; T3.2 requires empirical confirmation before wording ships. Getting this wrong means developers type a key Copilot silently ignores. |
-| Demoting `models.yaml` (D12) breaks projects that already use it | Option (b) in OQ-5 demotes rather than removes: existing files keep working as the override layer. Option (c) would need a migration note in T7.4. |
+| Demoting `models.yaml` (D12) breaks projects that already use it | OQ-5 resolved to option (b): demote, don't remove. Existing files keep working as the project-scoped override layer. |
+| Raising the track cap 2 → 3 increases quota burn faster than intended | T2.6 bounds concurrent top-tier reviewers in the same change, so the raise does not compound. If burn is still too fast in practice, `max-parallel-tracks` is a defaults-contract key — lowering it is a one-line project override, not a plugin change. |
+| The new `max-parallel-reviews` cap starves review throughput on wide batches | A queued review is delayed, not skipped; the coverage-first contract is untouched. Default matches the track cap, so a batch can always review as fast as it implements. |
 | Copilot deprecations land before the harness migrates | T5.2 is independent of every other task and can merge first. |
 | README / guide mirrored phrases drift out of sync | §4 lists them; T7.3 requires checking before editing, as in v3.1. |
 
@@ -475,10 +527,13 @@ coordinator to spawn a "generic per-role agent" when a named role agent exists.
 - Revisiting predecessor decisions D1–D5 (Fable opt-in, dual-runtime support,
   runtime splits, no pinned versions, single change set).
 - A general de-prescription pass beyond finding 7 (D10).
-- Raising `max-parallel-tracks` (OQ-1 proposes keeping 2).
 - New skills, new role agents, or changes to the SDD orchestration path.
-- Removing `models.yaml` outright (OQ-5 option (c)) — deferred unless the
-  maintainer picks it.
+- Removing `models.yaml` outright (OQ-5 option (c)) — decided against; it is
+  the only project-scoped model lever.
+- Quota accounting beyond the concurrency caps. D14 bounds *how many* agents
+  run at once; it does not add token budgeting, spend estimates, or
+  burn-rate telemetry. If bounded concurrency proves insufficient, that is a
+  separate piece of work.
 - Copilot-side equivalents of Claude Code features that have none
   (`Workflow`, `subagent_type: "fork"`). These are named as runtime-specific
   and left asymmetric rather than emulated.
