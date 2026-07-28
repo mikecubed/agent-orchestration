@@ -484,15 +484,38 @@ elsewhere; no per-skill duplication of the effort table (predecessor T3.3).
 
 ### Phase 4 — Targeted de-prescription (finding 7 only)
 
-- [ ] **T4.1** `pr-resolve:248-263`, `:431-478` — collapse the three
+- [x] **T4.1** `pr-resolve:248-263`, `:431-478` — collapse the three
   restatements of the SESSION.md / gate field list to one authoritative copy
   plus references, matching the v3.2 method. Preserve the GitHub/Azure DevOps
   API detail at `:149-200` untouched — it is factual prescription that earns
   its length.
-- [ ] **T4.2** Record before/after line counts per skill, as v3.2 did.
+- [x] **T4.2** Record before/after line counts per skill, as v3.2 did.
+
+  | Skill | v3.2 (`6d96fda`) | after v3.3 | delta |
+  |---|---|---|---|
+  | pr-resolve | 495 | 492 | −3 |
+  | parallel-impl | 445 | 516 | **+71** |
+  | worktree | 235 | 237 | +2 |
+  | swarm / plan / map-codebase | unchanged | unchanged | 0 |
+
+  **Honest read: v3.3 grows the highest-traffic skill rather than shrinking
+  it.** T4.1's dedup saved ~12 lines in `pr-resolve`, offset to −3 by the
+  Phase 2 rescue and concurrency rewording. `parallel-impl` grew 16% because
+  Phases 1, 2, and 5 added genuinely new, empirically verified operational
+  content — the worktree entry mechanism, the Copilot `--add-dir` carve-out,
+  the quota-burn rationale, and the reviewer cap — and the four-state collapse
+  only partially offset it. It is now the longest skill in the plugin (516),
+  ahead of `pr-resolve` (492) and `idea-to-done` (454).
+
+  This is not a T4.1 failure: D10 scoped this phase to what finding 7 named,
+  and that work landed. But it means the de-prescription trend from v3.2 has
+  reversed for this one skill, and the added lines are the *least* trimmable
+  kind — each one encodes a verified runtime behaviour that fails hard when
+  omitted. A future pass wanting `parallel-impl` shorter should target its
+  choreography (Steps 6–10 restate gate content), not the runtime carve-outs.
 
 **Acceptance:** no gate or stop-condition semantics changed; reduction
-recorded; tests green.
+recorded (including where it went the other way); tests green.
 
 ### Phase 5 — Copilot CLI parity and harness currency (D11)
 

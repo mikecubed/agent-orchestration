@@ -208,6 +208,27 @@ thread status.
 provides the human-readable rationale; the resolution updates the
 machine-readable state.
 
+### 6. SESSION.md writes at gate boundaries
+
+This skill writes `.agent/SESSION.md` at two points: **triage complete**
+(Workflow Step 2) and **each fix batch complete** (the Fix gate). Use the
+canonical field set from `docs/session-md-schema.md`; only these four fields
+differ between the two writes:
+
+| Gate | `current-phase` | `next-action` | `## Decisions` | `## Files Touched` |
+|------|-----------------|---------------|----------------|--------------------|
+| Triage complete | `triage-complete` | `begin fix batch 1` | each item's evidence verdict and action (accepted / declined / clarify-first) | files read so far |
+| Fix batch complete | `fix-batch-[N]-complete` | `begin next fix batch or run post-fix validation` | items fixed in this batch, items still pending | files changed in this batch |
+
+The rest is constant: `current-task` is the overall PR review task,
+`workspace` is the active branch or PR reference, `last-updated` is the
+current ISO-8601 datetime, `## Open Questions` holds items needing developer
+clarification, `## Blockers` holds active blockers (empty if none), and
+`## Failed Hypotheses` stays empty — it does not apply to this skill.
+
+If a write fails, log a warning and continue. A failed SESSION.md write never
+blocks triage or fix-batch completion.
+
 ## Workflow
 
 ### 1. Gather review context
@@ -256,20 +277,8 @@ Process accepted items in this default priority order: security issues, correctn
 
 ### SESSION.md write — triage complete
 
-At this gate (after all review items are triaged), write `.agent/SESSION.md`. Record:
-- `current-task`: the overall PR review task description
-- `current-phase`: "triage-complete"
-- `next-action`: "begin fix batch 1"
-- `workspace`: the active branch or PR reference
-- `last-updated`: current ISO-8601 datetime
-- `## Decisions`: triage decisions per item, including evidence verdict and
-  action (accepted, declined, clarify-first)
-- `## Files Touched`: files read so far
-- `## Open Questions`: items needing developer clarification
-- `## Blockers`: active blockers (empty if none)
-- `## Failed Hypotheses`: (empty — not applicable for this skill)
-
-If the write fails: log a warning and continue. Do not block triage completion.
+Once every review item is triaged, write `.agent/SESSION.md` using the
+triage-complete row of Core Rule 6.
 
 ### 3. Batch independent fixes when safe
 
@@ -439,33 +448,10 @@ A fix is not complete until:
 
 ### SESSION.md write — fix batch complete
 
-At this gate (per fix batch, after the fix gate passes), write `.agent/SESSION.md`. Record:
-- `current-task`: the overall PR review task description
-- `current-phase`: "fix-batch-[N]-complete" (substitute the batch number)
-- `next-action`: "begin next fix batch or run post-fix validation"
-- `workspace`: the active branch or PR reference
-- `last-updated`: current ISO-8601 datetime
-- `## Decisions`: which items were fixed in this batch, which remain pending
-- `## Files Touched`: files changed in this fix batch
-- `## Open Questions`: any open questions from the fix review
-- `## Blockers`: active blockers (empty if none)
-- `## Failed Hypotheses`: (empty — not applicable for this skill)
+After the Fix gate passes for a batch, write `.agent/SESSION.md` using the
+fix-batch-complete row of Core Rule 6.
 
-If the write fails: log a warning and continue. Do not block fix batch completion.
-
-### Review batch gate
-
-The batch is not complete until:
-
-- all relevant review items are handled;
-- repository validation passes;
-- the final readiness workflow has been run;
-- a durable review-resolution summary has been published using the template from `docs/workflow-artifact-templates.md`;
-- code changes are committed and pushed by default when files changed, unless the developer explicitly requested local-only handling or repository policy forbids publish from this workflow;
-- a brief developer-facing chat summary was provided;
-- remaining issues are explicitly reported.
-
-### Verification checklist — resolution loop complete
+### Review batch gate — resolution loop complete
 
 Before declaring the resolution loop done, confirm ALL of the following.
 
@@ -479,12 +465,14 @@ Before declaring the resolution loop done, confirm ALL of the following.
 **Post-fix gate**
 - [ ] Post-fix validation ran on the final diff and exited 0 — PASS / FAIL
 - [ ] No previously-passing tests now fail — PASS / FAIL
-- [ ] Durable resolution summary artifact has been produced — PASS / FAIL
+- [ ] The final readiness workflow (`/flow:pr-ready`) has run on the stable diff — PASS / FAIL
+- [ ] Durable resolution summary artifact has been produced using the template from `docs/workflow-artifact-templates.md` — PASS / FAIL
 - [ ] If code changed, the branch update was committed and pushed unless local-only was explicitly requested — PASS / FAIL
 - [ ] A brief developer-facing chat summary of issues and resolutions was delivered — PASS / FAIL
 
-If any item is FAIL: list the unresolved thread IDs or failing validation output.
-Do not declare the loop done.
+If any item is FAIL: list the unresolved thread IDs or failing validation
+output, report the remaining issues explicitly, and do not declare the loop
+done.
 
 ## Stop Conditions
 
