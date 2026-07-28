@@ -261,6 +261,24 @@ agent ID with an explicit affordance to continue them via `SendMessage`, and
 Agent-tool calls are uninterruptible by construction" does not describe current
 Claude Code — T2.1 should drop the hedge rather than preserve it.
 
+### T5.4 result — Copilot needs a path grant the plan had not anticipated
+
+Copilot CLI verifies file paths against an allowed list, and an external
+worktree is by definition outside the project directory. Probed directly: a
+Copilot agent asked to write into `../agent-orchestration-wt-copilot-probe`
+was refused on **every** operation, including a plain `ls`, with "Permission
+denied and could not request permission from user". Re-running the identical
+prompt with `--add-dir <worktree>` succeeded and the file landed.
+
+So D6 does need one Copilot-specific step after all: the coordinator must
+allow each track worktree (`--add-dir` at launch, `/add-dir` in session)
+before launching that track's implementer. This does not degrade gracefully —
+without it the track fails on its first file operation — so it belongs in the
+pre-flight gate, not in prose. Recorded in `parallel-impl` Core Rule 6 and the
+Step 3 gate, in the `worktree` skill as part of provisioning, and in the
+implementer contract as a blocker the agent must report rather than try to
+resolve (it cannot grant itself path access).
+
 ### Copilot CLI (v1.0.69, verified 2026-07-28)
 
 | Claim | Evidence |
@@ -478,7 +496,7 @@ recorded; tests green.
 
 ### Phase 5 — Copilot CLI parity and harness currency (D11)
 
-- [ ] **T5.1** Extend `scripts/verify-runtime.mjs` to assert the **role
+- [x] **T5.1** Extend `scripts/verify-runtime.mjs` to assert the **role
   agents** load and resolve under their plugin-qualified names on both
   runtimes, not just the 21 skills. Pins finding 10 and closes the §3 caveat.
   Note the asymmetry this exposes: the session-only `--plugin-dir` loading
@@ -511,16 +529,17 @@ recorded; tests green.
     pre-merge.
 
   Independent of every other task here — it can land first.
-- [ ] **T5.3** Collapse the obsolete runtime split at `parallel-impl:52` and
+- [x] **T5.3** Collapse the obsolete runtime split at `parallel-impl:52` and
   `pr-resolve:39` per D13: name the role agents once, then state only the
   genuinely per-runtime mechanics (Claude Code: Agent tool + `SendMessage` +
   `TaskStop`; Copilot: subagent spawn + `/tasks` + `/fleet`). Audit the other
   seven skills that carry the same paragraph (predecessor T2.5 list).
-- [ ] **T5.4** Verify the D6 worktree mechanism on the Copilot path: Copilot
-  implementers reach an external worktree by working at an absolute path
-  (`/add-dir` or `-C` where needed), which the packet already supplies. Confirm
-  the packet wording is sufficient without a Copilot-specific carve-out.
-- [ ] **T5.5** Re-run the finding-10 agent-listing check on Copilot after all
+- [x] **T5.4** Verify the D6 worktree mechanism on the Copilot path.
+  **Result: a carve-out *is* required** — Copilot refuses every operation
+  against an external worktree until the path is allowed with `--add-dir` /
+  `/add-dir`. See §3. Added to Core Rule 6, the Step 3 pre-flight gate, the
+  worktree skill, and the implementer contract.
+- [x] **T5.5** Re-run the finding-10 agent-listing check on Copilot after all
   skill edits, since skill text is what the coordinator reads to decide how to
   delegate.
 

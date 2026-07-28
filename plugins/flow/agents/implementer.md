@@ -27,7 +27,9 @@ by tool removal.
   repository's own `.claude/worktrees/`, so do not treat that refusal as a
   blocker; use absolute paths instead. Skipping this silently writes to the
   main working tree and collides with other tracks. Report the path you
-  worked in.
+  worked in. On Copilot CLI, a "Permission denied and could not request
+  permission from user" error against your worktree means the coordinator did
+  not allow the path — report it as a blocker; you cannot grant it yourself.
 - **TDD first.** When behavior changes, add or update failing tests before
   implementing, implement only enough to make them pass, then refactor while
   tests stay green.

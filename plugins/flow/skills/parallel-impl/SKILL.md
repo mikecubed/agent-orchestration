@@ -52,7 +52,9 @@ If any of those inputs are missing, stop and get them first.
 
 Use separate roles for an **implementer** and a **reviewer**, and keep implementation and review judgment separate whenever possible.
 
-In Claude Code, spawn each role via the Agent tool using the plugin's role agents: `flow:implementer` for tracks and `flow:reviewer` for review — the reviewer has read-only tools, so the implementation/review separation is structural. Use the built-in `Explore` agent (or `flow:scout`) for the discovery pass. Give the implementer a scoped prompt with the exact task, files, TDD constraints, and concise quality expectations such as reuse before copy, single-purpose abstractions, and low-complexity control flow. Give the reviewer only the diff and the review criteria. In Copilot CLI, spawn generic per-role agents with the same packets and the models from the table below. The coordinator may share a factual brief — task boundaries, files, validation commands, known dependencies — across roles, but never proposed conclusions, review verdicts, or implementation rationale.
+Spawn each role as the plugin's named role agent — `flow:implementer` for tracks, `flow:reviewer` for review, `flow:scout` for discovery. Both runtimes resolve these plugin-qualified names, and the reviewer ships with read-only tools, so the implementation/review separation is structural rather than a matter of prompting. Runtime mechanics differ only in how you spawn and tune them: Claude Code uses the Agent tool, and its built-in `Explore` agent is an equally good read-only scout when discovery is pure search; Copilot CLI spawns them as subagents, with per-role model and effort set through `/subagents`.
+
+Give the implementer a scoped prompt with the exact task, files, TDD constraints, and concise quality expectations such as reuse before copy, single-purpose abstractions, and low-complexity control flow. Give the reviewer only the diff and the review criteria. The coordinator may share a factual brief — task boundaries, files, validation commands, known dependencies — across roles, but never proposed conclusions, review verdicts, or implementation rationale.
 
 ### Escalation: Fleet / Agent Team Mode
 
@@ -207,7 +209,16 @@ only from the main session, while an agent whose working directory was pinned
 at launch may enter worktrees beneath the repository's own `.claude/worktrees/`
 and nothing else. So the track packet must name the absolute worktree path and
 require every file and git operation to use it: `git -C <worktree> …`, and
-absolute paths for reads and writes. Verified in both runtimes.
+absolute paths for reads and writes.
+
+**Copilot CLI requires one extra step.** It verifies file paths against an
+allowed list, and an external worktree is outside the project directory, so
+every operation against it — including a plain `ls` — is refused with
+"Permission denied and could not request permission from user" until the path
+is allowed. Grant it with `--add-dir <worktree>` at launch or `/add-dir` in
+session, once per track worktree, before launching that track's implementer.
+Skipping this does not degrade gracefully: the track fails on its first file
+operation.
 
 Do not use per-agent disposable isolation (Claude Code's Agent-tool
 `isolation: "worktree"`) for a named track: it provisions a worktree at a
@@ -272,6 +283,7 @@ Before launching any agents, verify:
   equivalent validated worktree-provisioning step so every track gets an
   isolated work surface before implementation starts;
 - every track has a dedicated work surface at a unique path **outside the project directory**, created with `git worktree add ../{repo}-wt-{track} {branch}` in either runtime;
+- in Copilot CLI, each track's worktree path has been allowed with `--add-dir` / `/add-dir` (see Core Rule 6) — without it the track fails on its first file operation;
 - no two tracks share the same working tree.
 
 **Do not launch any agent until all worktrees exist and paths are confirmed.**

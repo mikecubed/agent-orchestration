@@ -137,6 +137,17 @@ describe('flow skills layout', () => {
     });
   }
 
+  it('references role agents runtime-neutrally rather than downgrading Copilot to generic agents', () => {
+    for (const skill of ['parallel-impl', 'pr-resolve', 'plan', 'swarm', 'map-codebase']) {
+      const text = readText(ROOT, path.join('skills', skill, 'SKILL.md'));
+
+      assert.doesNotMatch(text, /generic per-role agents/i,
+        `${skill} must not tell Copilot CLI to spawn generic agents — it resolves the same flow:* role agents Claude Code does`);
+      assert.match(text, /Both runtimes resolve these plugin-qualified names|both runtimes resolve/i,
+        `${skill} must state that role agents resolve on both runtimes`);
+    }
+  });
+
   it('provides sdd-feature as an activation-trigger skill', () => {
     const text = readText(ROOT, path.join('skills', 'sdd-feature', 'SKILL.md'));
 
@@ -194,7 +205,7 @@ describe('flow skills layout', () => {
     assert.match(tasks, /preserve prior task IDs, ordering adjustments, and manually curated notes/i);
   });
 
-  it('provides role agents with structural role separation for Claude Code delegation', () => {
+  it('provides role agents with structural role separation on both runtimes', () => {
     const scout = readText(ROOT, path.join('agents', 'scout.md'));
     const implementer = readText(ROOT, path.join('agents', 'implementer.md'));
     const reviewer = readText(ROOT, path.join('agents', 'reviewer.md'));
@@ -520,6 +531,8 @@ describe('flow skills layout', () => {
     assert.match(text, /reported working in the dedicated external worktree path assigned to this track/i);
     assert.match(text, /git -C <worktree>/,
       'parallel-impl must tell implementers to reach their worktree by absolute path — a pinned subagent cannot relocate into an external worktree');
+    assert.match(text, /--add-dir/,
+      'parallel-impl must tell Copilot CLI coordinators to allow each external worktree path — external paths are refused outright otherwise');
     assert.doesNotMatch(text, /isolation: "worktree"[^.]*external worktree path/i,
       'parallel-impl must not pair Agent-tool worktree isolation with a caller-chosen external path — the Agent tool has no path parameter');
     assert.match(templates, /Track branch:/);

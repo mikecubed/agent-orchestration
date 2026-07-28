@@ -11,6 +11,13 @@ const ROOT = path.resolve(__dirname, '..');
 const ROOT_PACKAGE_NAME = JSON.parse(
   fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'),
 ).name;
+/**
+ * One prompt covers both skills and agents so each runtime check stays a
+ * single model call per plugin.
+ */
+const LOADED_NAMES_PROMPT = 'List every plugin-qualified skill name and every '
+  + 'plugin-qualified agent (subagent) name loaded from this plugin, one per '
+  + 'line and nothing else.';
 const PLUGIN_TARGETS = new Map([
   [
     'flow',
@@ -144,6 +151,40 @@ function readJson(root, relativePath) {
   return JSON.parse(fs.readFileSync(path.join(root, relativePath), 'utf8'));
 }
 
+/**
+ * An agent's resolved name is its frontmatter `name` when present, and its
+ * filename stem otherwise — the plugin ships both forms (`implementer.md`
+ * declares a name; `sdd-plan.md` does not).
+ */
+function listAgentNames(root) {
+  const agentDir = path.join(root, 'agents');
+
+  if (!fs.existsSync(agentDir)) {
+    return [];
+  }
+
+  return fs.readdirSync(agentDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+    .map((entry) => {
+      const text = fs.readFileSync(path.join(agentDir, entry.name), 'utf8');
+      const frontmatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+      const declaredName = frontmatter?.[1].match(/^name:\s*(.+)$/m)?.[1].trim();
+
+      return declaredName || entry.name.replace(/\.md$/, '');
+    })
+    .sort();
+}
+
+function assertRuntimeResolvesNames(output, runtimeLabel, pluginName, names, kind) {
+  for (const name of names) {
+    const qualifiedName = `${pluginName}:${name}`;
+    assert.ok(
+      outputIncludesQualifiedSkill(output, qualifiedName),
+      `Expected ${runtimeLabel} runtime output to include ${kind} ${qualifiedName}.\n${output}`,
+    );
+  }
+}
+
 function listSkillNames(root, relativeSkillDir) {
   const skillDir = path.join(root, relativeSkillDir);
 
@@ -168,14 +209,15 @@ function verifyCopilotPluginLoading(pluginRoot, relativeSkillDir) {
   const pluginManifest = readJson(pluginRoot, 'plugin.json');
   const pluginName = pluginManifest.name;
   const skillNames = listSkillNames(pluginRoot, relativeSkillDir);
+  const agentNames = listAgentNames(pluginRoot);
 
   console.log(`Verifying Copilot plugin loading in session-only mode for ${pluginName}...`);
 
-  const loadedSkills = withTempCopilotHome((copilotHome) => run(
+  const loaded = withTempCopilotHome((copilotHome) => run(
     'copilot',
     [
       '-p',
-      'List the plugin-qualified skill names loaded from this plugin, one per line and nothing else.',
+      LOADED_NAMES_PROMPT,
       '--plugin-dir',
       pluginRoot,
       '--allow-all-tools',
@@ -185,13 +227,8 @@ function verifyCopilotPluginLoading(pluginRoot, relativeSkillDir) {
     copilotEnv(copilotHome, { cwd: pluginRoot }),
   ));
 
-  for (const skillName of skillNames) {
-    const qualifiedSkillName = `${pluginName}:${skillName}`;
-    assert.ok(
-      outputIncludesQualifiedSkill(loadedSkills, qualifiedSkillName),
-      `Expected Copilot runtime output to include ${qualifiedSkillName}.\n${loadedSkills}`,
-    );
-  }
+  assertRuntimeResolvesNames(loaded, 'Copilot', pluginName, skillNames, 'skill');
+  assertRuntimeResolvesNames(loaded, 'Copilot', pluginName, agentNames, 'agent');
 }
 
 /**
@@ -264,12 +301,13 @@ function verifyClaudePlugin(pluginRoot, relativeSkillDir) {
   const pluginManifest = readJson(pluginRoot, '.claude-plugin/plugin.json');
   const pluginName = pluginManifest.name;
   const skillNames = listSkillNames(pluginRoot, relativeSkillDir);
+  const agentNames = listAgentNames(pluginRoot);
 
   console.log(`Validating Claude plugin manifest and structure for ${pluginName}...`);
   run('claude', ['plugin', 'validate', pluginRoot], { stdio: 'inherit' });
 
   console.log(`Verifying Claude plugin loading in session-only mode for ${pluginName}...`);
-  const loadedSkills = run(
+  const loaded = run(
     'claude',
     [
       '-p',
@@ -277,18 +315,13 @@ function verifyClaudePlugin(pluginRoot, relativeSkillDir) {
       pluginRoot,
       '--output-format',
       'text',
-      'List the plugin-qualified skill names loaded from this plugin, one per line and nothing else.',
+      LOADED_NAMES_PROMPT,
     ],
     { cwd: pluginRoot },
   );
 
-  for (const skillName of skillNames) {
-    const qualifiedSkillName = `${pluginName}:${skillName}`;
-    assert.ok(
-      outputIncludesQualifiedSkill(loadedSkills, qualifiedSkillName),
-      `Expected Claude runtime output to include ${qualifiedSkillName}.\n${loadedSkills}`,
-    );
-  }
+  assertRuntimeResolvesNames(loaded, 'Claude', pluginName, skillNames, 'skill');
+  assertRuntimeResolvesNames(loaded, 'Claude', pluginName, agentNames, 'agent');
 }
 
 const requestedPlugins = process.argv.slice(2);

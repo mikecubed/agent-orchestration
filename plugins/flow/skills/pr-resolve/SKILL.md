@@ -36,7 +36,7 @@ Before you start, identify:
 
 Use separate roles: an **implementer** that makes accepted fixes, and a **reviewer** that inspects each fix and the final integrated result.
 
-In Claude Code, spawn each role via the Agent tool using the plugin's role agents — `flow:implementer` for fixes, `flow:reviewer` for review (read-only tools — the separation is structural) — passing the implementer the exact fix scope and constraints, and the reviewer the resulting diff and the review criteria. In Copilot CLI, spawn generic per-role agents with the same packets and the models from the table below.
+Spawn each role as the plugin's named role agent — `flow:implementer` for fixes, `flow:reviewer` for review (read-only tools — the separation is structural). Both runtimes resolve these plugin-qualified names; they differ only in spawn mechanics, with Claude Code using the Agent tool and Copilot CLI spawning subagents tuned through `/subagents`. Pass the implementer the exact fix scope and constraints, and the reviewer the resulting diff and the review criteria.
 
 Both roles may receive the discovery brief (see Workflow Step 1) as factual context — file lists, task boundaries, validation commands, and comparison baseline. Do not pass one role's conclusions or assessments to the other; the reviewer must form an independent judgment from the diff.
 
