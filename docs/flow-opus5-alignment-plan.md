@@ -367,7 +367,7 @@ parameter that does not exist; flow tests green.
 
 ### Phase 2 — Runtime capability claims
 
-- [ ] **T2.1** `parallel-impl:129-155` and `pr-resolve:95-121` (Core Rule 5 /
+- [x] **T2.1** `parallel-impl:129-155` and `pr-resolve:95-121` (Core Rule 5 /
   Core Rule 3) — replace the "cannot reliably kill" premise. New framing per
   the T2.4 result: Agent-tool subagents run as background agents, so the
   coordinator stops one with `TaskStop` and confirms termination before
@@ -376,13 +376,13 @@ parameter that does not exist; flow tests green.
   Claude Code. The
   three termination-confirmation conditions and the never-two-agents
   invariant (D8) are unchanged.
-- [ ] **T2.2** `parallel-impl:261-271` (the runtime note) and `swarm:241` —
+- [x] **T2.2** `parallel-impl:261-271` (the runtime note) and `swarm:241` —
   replace the "cannot query mid-turn" claim. Claude Code path: deliver the
   continuation nudge via `SendMessage` to the agent's name, which resumes it
   from its transcript; progress observation still applies to worktree state,
   track-branch commits, and background-task output. Keep the Copilot CLI path
   (D3).
-- [ ] **T2.3** `parallel-impl:273-290` — collapse the eight-state budget
+- [x] **T2.3** `parallel-impl:273-290` — collapse the eight-state budget
   machine to four states (working → stall suspected → nudge → rescue or stop),
   preserving all four test-pinned phrases verbatim (§4) and every invariant in
   D8. Add assertions for the `SendMessage` nudge mechanism.
@@ -390,22 +390,25 @@ parameter that does not exist; flow tests green.
   run exercising `/flow:worktree` → `EnterWorktree({path})` → implementer →
   reviewer → merge, and one nudge delivered via `SendMessage`. Records the
   end-to-end evidence the §3 caveat calls for. **Blocks Phase 1 and 2 merge.**
-- [ ] **T2.5** `parallel-impl:103-118` — replace the concurrency-cap rationale
+- [x] **T2.5** `parallel-impl:103-118` — replace the concurrency-cap rationale
   with D14: the cap bounds **quota burn rate** against 5-hour and weekly
   limits. Delete "do not launch all tracks at once and hope the runtime can
   handle it" — the runtime is not the constraint and never was. Raise
   `max-parallel-tracks` default 2 → 3 per OQ-1.
-- [ ] **T2.6** `parallel-impl:123-127` — rewrite the read-only fan-out
+- [x] **T2.6** `parallel-impl:123-127` — rewrite the read-only fan-out
   exemption per the D14 consequence: scouts stay exempt; concurrent top-tier
   reviewers get their own cap (`concurrency.max-parallel-reviews`, default 3);
   the exemption is stated in terms of cost tier, not write access. Keep the
   "launch independent read-only agents together in a single message" guidance
   for scouts.
-- [ ] **T2.7** `docs/workflow-defaults-contract.md` — document the new
+- [x] **T2.7** `docs/workflow-defaults-contract.md` — document the new
   `concurrency.max-parallel-reviews` key and the changed
   `concurrency.max-parallel-tracks` default, both with the D14 rationale.
   Audit every other skill that reads a concurrency default (`pr-resolve:122-132`,
-  `swarm`) so the two keys mean the same thing everywhere.
+  `swarm`) so the two keys mean the same thing everywhere. **Audit result:**
+  `pr-resolve` updated; `swarm` does not read these keys — it bounds cost with
+  its own per-mode token budget and developer confirmation for `standard` /
+  `deep`, which is already burn-rate-aware and consistent with D14.
 
 **Acceptance:** no skill states a runtime limitation that the current runtime
 does not have; no skill justifies the cap by runtime capacity; total concurrent

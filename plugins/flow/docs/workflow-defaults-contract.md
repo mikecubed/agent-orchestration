@@ -56,7 +56,8 @@ The defaults file is machine-readable JSON:
     "lookup": "advisory"
   },
   "concurrency": {
-    "max-parallel-tracks": 2,
+    "max-parallel-tracks": 3,
+    "max-parallel-reviews": 3,
     "rescue-min-stall-checks": 3
   },
   "publish": {
@@ -147,17 +148,27 @@ parallelism-capable workflows that explicitly consume these defaults
 
 Supported keys in this phase:
 
+These caps exist to bound **quota burn rate** — concurrent agents consume
+5-hour and weekly usage limits in parallel — not to protect runtime capacity.
+Evaluate any change to them against burn rate first.
+
 - `max-parallel-tracks`: integer, maximum number of concurrent implementer
   agents the coordinator may have running at once. Tracks beyond this limit
-  are queued and launched as slots free up. Default: `2`. The cap applies to
-  write-bearing implementer agents only; read-only fan-out (scouts,
-  reviewers, discovery passes) runs concurrently without consuming slots.
+  are queued and launched as slots free up. Default: `3`.
+- `max-parallel-reviews`: integer, maximum number of concurrent reviewer
+  agents. Reviewers run on the top tier at high effort, making each one more
+  expensive than an implementer, so they are capped rather than exempt.
+  Default: `3`, matching `max-parallel-tracks` so review never becomes the
+  bottleneck. A review that waits for a slot is queued, not skipped.
 - `rescue-min-stall-checks`: integer, minimum number of consecutive
   coordinator checks with no visible progress before a track may be
   considered stalled. Default: `3`.
 
-If omitted, workflows use their baked-in defaults (`max-parallel-tracks: 2`,
-`rescue-min-stall-checks: 3`).
+Scouts are exempt from both caps: cheapest tier, low effort, short-lived, so
+serializing them buys nothing.
+
+If omitted, workflows use their baked-in defaults (`max-parallel-tracks: 3`,
+`max-parallel-reviews: 3`, `rescue-min-stall-checks: 3`).
 
 The developer may override the cap for a single invocation by stating an
 explicit maximum (e.g., "use at most 4 parallel tracks"). Explicit developer

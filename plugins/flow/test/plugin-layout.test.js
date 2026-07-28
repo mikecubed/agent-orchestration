@@ -497,6 +497,22 @@ describe('flow skills layout', () => {
     assert.match(text, /prefer same-agent continuation in the same worktree and scope first/i);
     assert.match(text, /do \*\*not\*\* spawn a second rescue agent or duplicate the track by default/i);
     assert.match(text, /do \*\*not\*\* treat elapsed time alone as stall evidence/i);
+    assert.match(text, /working → stall suspected → nudge → rescue or stop/i,
+      'parallel-impl must state the four-state track lifecycle');
+    assert.match(text, /`SendMessage`/,
+      'parallel-impl must name the mechanism that delivers a continuation nudge');
+    assert.match(text, /`TaskStop`/,
+      'parallel-impl must name the mechanism that terminates an agent before replacing it');
+    assert.doesNotMatch(text, /cannot reliably kill or stop a running agent/i,
+      'parallel-impl must not claim the coordinator cannot stop an agent — TaskStop exists');
+    assert.doesNotMatch(text, /cannot query it mid-turn/i,
+      'parallel-impl must not claim a running agent cannot be reached — SendMessage resumes it from its transcript');
+    assert.match(text, /bound quota burn rate/i,
+      'the concurrency cap rationale must be quota burn rate, not runtime capacity');
+    assert.doesNotMatch(text, /hope the runtime can handle it/i,
+      'parallel-impl must not justify the concurrency cap by runtime capacity');
+    assert.match(text, /concurrency\.max-parallel-reviews/,
+      'parallel-impl must cap concurrent top-tier reviewers, not just implementers');
     assert.match(text, /committed and pushed/i);
     assert.match(text, /PR has been created or updated/i);
     assert.match(text, /\/flow:pr-publish/);
@@ -524,10 +540,29 @@ describe('flow skills layout', () => {
 
     assert.match(text, /soft budget → stall evidence → same-agent rescue\/escalation → hard budget → stopped/i);
     assert.match(text, /prefer same-agent continuation in the same domain and context first/i);
+    assert.match(text, /`SendMessage`/,
+      'swarm must name the mechanism that reaches a spawned domain agent between turns');
+    assert.doesNotMatch(text, /cannot query a running agent mid-turn/i,
+      'swarm must not claim a running agent cannot be reached — SendMessage resumes it from its transcript');
     assert.match(text, /do \*\*not\*\* spawn a second rescue domain agent or duplicate the same scope by default/i);
     assert.match(text, /Do not re-spawn a failed domain agent with the same or only slightly narrower scope by default/i);
     assert.match(text, /spawn a new reconciliation agent only when there is one sharply bounded unresolved interface gap/i);
     assert.match(guide, /prefer(?:s)? in-place continuation or escalation over duplicate rescue agents/i);
+  });
+
+  it('keeps pr-resolve rescue mechanics aligned with what the runtimes actually support', () => {
+    const text = readText(ROOT, path.join('skills', 'pr-resolve', 'SKILL.md'));
+
+    assert.match(text, /`TaskStop`/,
+      'pr-resolve must name the mechanism that terminates an agent before replacing it');
+    assert.match(text, /`SendMessage`/,
+      'pr-resolve must name the mechanism that delivers a continuation nudge');
+    assert.doesNotMatch(text, /cannot reliably kill or stop a running agent/i,
+      'pr-resolve must not claim the coordinator cannot stop an agent — TaskStop exists');
+    assert.match(text, /bound quota burn rate/i,
+      'pr-resolve must state the quota-burn rationale for its concurrency cap');
+    assert.match(text, /concurrency\.max-parallel-reviews/,
+      'pr-resolve must cap concurrent top-tier reviewers, not just implementers');
   });
 
   it('keeps pr-resolve skeptical about review comments and records verdicts separately from actions', () => {

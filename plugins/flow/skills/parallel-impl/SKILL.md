@@ -41,7 +41,10 @@ Before you start, identify:
 - the maximum revision rounds per track before escalation (default: 2);
 - the maximum number of concurrent implementer agents (read from
   `.flow/defaults.json` key `concurrency.max-parallel-tracks`,
-  overridable by explicit developer input; default: 2).
+  overridable by explicit developer input; default: 3);
+- the maximum number of concurrent reviewer agents (read from
+  `.flow/defaults.json` key `concurrency.max-parallel-reviews`;
+  default: 3).
 
 If any of those inputs are missing, stop and get them first.
 
@@ -102,44 +105,64 @@ branch before publication.
 
 ### 4. Hard concurrency cap
 
+**The caps exist to bound quota burn rate.** Concurrent agents consume
+5-hour and weekly usage limits in parallel, so an unbounded batch can exhaust
+them long before the work is done. The runtime's own capacity is not the
+constraint and never was — burn rate is. Evaluate every cap decision against
+that.
+
 **Never exceed the configured `max-parallel-tracks` limit.** The default is
-**2** concurrent implementer agents. Read the active cap from
+**3** concurrent implementer agents. Read the active cap from
 `.flow/defaults.json` → `concurrency.max-parallel-tracks`,
 then apply the override precedence (explicit developer input > defaults.json >
-baked-in default of 2).
+baked-in default of 3).
 
 When more ready tracks exist than the cap allows, **queue** the excess tracks
-and launch them as running tracks complete and free a slot. Do not launch all
-tracks at once and hope the runtime can handle it.
+and launch them as running tracks complete and free a slot.
 
 Raise the cap above the default only when the developer explicitly requests it
 (e.g., "use at most 4 parallel tracks") **and** the track boundaries are
-obvious, the validation surface for each track is small, and the final
-integrator can still review and merge each track deliberately.
+obvious, the validation surface for each track is small, the final integrator
+can still review and merge each track deliberately, and the developer accepts
+the faster burn.
 
 Count every running implementer agent, including any rescue agent, against the
 cap. A rescue agent occupies a concurrency slot like any other agent.
 
-The cap governs **write-bearing implementer agents** only. It does not apply
-to read-only fan-out — scouts, reviewers, and discovery passes may run
-concurrently without consuming implementer slots. In Claude Code, launch
-independent read-only agents together in a single message so they run in
+**Cap concurrent reviewers too.** Reviewers run on the top tier at high
+effort, which makes each one the most expensive agent this workflow spawns —
+more expensive than the implementers the track cap governs. Bounding
+implementers while leaving reviewers unbounded would cap the cheaper half of
+the batch and let the costlier half run free. Read
+`concurrency.max-parallel-reviews` from `.flow/defaults.json`
+(default: **3**, matching the track cap so review never becomes the
+bottleneck). A review that waits for a slot is queued, not skipped — the
+coverage-first contract in Step 6 is unaffected.
+
+Scouts stay exempt from both caps: they run on the cheapest tier at low
+effort and are short-lived, so serializing them buys nothing. In Claude Code,
+launch independent scouts together in a single message so they run in
 parallel.
 
 ### 5. Never run a rescue agent while the original agent is still running
 
 **This is a hard prohibition, not guidance.**
 
-The coordinator cannot reliably kill or stop a running agent. Launching a
-rescue agent while the original is still active creates two agents consuming
-quota for one track's worth of work, doubles rate-limit pressure, and risks
-conflicting writes to the same worktree or branch.
+Two agents on one track burn quota twice for one track's worth of work,
+double rate-limit pressure, and risk conflicting writes to the same worktree
+or branch. Replacing an agent is therefore a *stop-then-start* sequence, never
+an overlap.
+
+The coordinator can stop a running agent — Claude Code's `TaskStop` accepts a
+background agent by name or ID, and Copilot CLI manages subagents through
+`/tasks`. So "I could not stop it" is not a reason to run two. Stop the
+original, confirm it stopped, then start the replacement.
 
 Before any rescue action, the coordinator **must** confirm one of these:
 
 1. the original agent has returned a final result (success or failure);
-2. the original agent has timed out or crashed and the runtime has reclaimed
-   the process;
+2. the original agent has timed out, crashed, or been stopped by the
+   coordinator, and the runtime has reclaimed it;
 3. the original agent has explicitly reported that it cannot proceed.
 
 If the coordinator cannot confirm termination, **the agent is not stalled —
@@ -269,40 +292,59 @@ uncommitted inside a worktree by default.
 
 ### 5. Coordinator progress and rescue policy
 
-After launching tracks, the coordinator monitors each track through a bounded lifecycle of progress checks (soft budget → progress check → stall suspected → continuation nudge → rescue → hard budget → stopped). This lifecycle exists to enforce the never-rescue-while-running invariant from Core Rule 5 without letting a track go silently unmanaged.
+After launching tracks, the coordinator moves each track through four states —
+**working → stall suspected → nudge → rescue or stop**. The point of the
+sequence is that the cheap recovery always precedes the expensive one, and that
+no track goes silently unmanaged.
 
 Read the minimum stall-check threshold from
 `.flow/defaults.json` → `concurrency.rescue-min-stall-checks`
 (default: **3**).
 
-**Runtime note — how monitoring works per runtime.** In Claude Code, a
-subagent launched via the Agent tool runs to completion and returns its
-result; the coordinator cannot query it mid-turn. Progress checks therefore
-apply to observable state — worktree contents, track-branch commits, and
-background-task output where the runtime exposes it — and an agent that has
-not yet returned is treated as working. Deliver the continuation nudge as a
-follow-up message after the agent returns an incomplete result, never as a
-mid-turn interruption. In runtimes with a live channel to running agents
-(such as Copilot CLI orchestration modes), the nudge may be sent as a direct
-status query. The budget transitions and hard invariants below apply
-identically in both runtimes.
+**Runtime note.** Both runtimes let the coordinator reach a spawned agent
+between turns and stop it outright: Claude Code via `SendMessage` to the
+agent's name or ID (which resumes it from its transcript, with its context
+intact) and `TaskStop` to terminate it; Copilot CLI via its subagent
+management (`/tasks`). Progress checks read observable state — worktree
+contents, track-branch commits, and task output — and an agent that has not
+returned is treated as working. The states and invariants below are identical
+in both runtimes.
 
-**Budget transitions**
+**States**
 
-1. **Soft budget** — the coordinator sets an expected completion window for each track based on task size. The window is advisory only; soft-budget expiry is **not** by itself a rescue trigger and **not** evidence of a stall.
-2. **Progress visible** — a track is active when any of these indicators advance between checks: files modified since last check, tests added or updated, validation running or recently completed, or partial results returned to the coordinator. If at least one indicator has advanced, the track is **not stalled** — keep the current agent running in the same worktree and scope; do not nudge, rescue, or intervene.
-3. **Stall suspected** — treat a track as **potentially** stalled only when **all** of the following hold: no meaningful progress is visible across at least **3** consecutive coordinator checks (or the configured `rescue-min-stall-checks` value), and the agent has not returned a final result, an explicit blocker, or a partial checkpoint in that window. A single missed check or a slow-but-progressing agent is **not** stall evidence.
-4. **Continuation nudge** — when stall is suspected but the original agent has **not** terminated or reported a blocker, send it a targeted status query ("report current progress, blockers, and the smallest next step you can complete") and wait for a response before taking further action. If the agent responds and resumes work, **reset the stall counter** and return to step 2; if it responds with an explicit blocker, proceed to step 5; if it does not respond (timeout or crash confirmed by the runtime), proceed to step 6. **Do not skip the nudge** — it is cheaper than a rescue and resolves most apparent stalls.
-5. **Blocker-based rescue** — the agent has explicitly reported that it cannot proceed. The coordinator enters rescue: prefer same-agent continuation in the same worktree and scope first, narrowing scope only when the agent's report proves the original scope cannot finish safely; do **not** spawn a second rescue agent or duplicate the track by default. If same-agent continuation does not restore progress, **escalate to the developer** or stop the track with partial results. Only spawn a separate replacement agent when the original agent has terminated and its context is irrecoverable (see Core Rule 5).
-6. **Terminated-agent rescue** — the original agent has crashed, timed out, or been confirmed terminated by the runtime. Only in this case may the coordinator spawn a replacement agent: the replacement **counts against the concurrency cap** (Core Rule 4); scope it to the remaining unfinished work only; pass partial results from the original agent to the replacement; and allow at most **1** replacement attempt per track — if the replacement also fails, escalate to the developer.
-7. **Hard budget** — the coordinator defines a maximum total effort per track
-   measured in delegation rounds, not wall time. Reaching hard budget
-   triggers escalation or stop; it does **not** automatically create a
-   rescue agent.
-8. **Stopped** — a track enters the stopped state when it reaches hard
-   budget, rescue fails, or the developer cancels it. Stopped tracks record
-   partial results, files touched, tests written, and unresolved items in
-   the batch summary before releasing their work surface.
+1. **Working** — the coordinator sets an expected completion window from task
+   size, but the window is advisory:
+   soft-budget expiry is **not** by itself a rescue trigger
+   and **not** evidence of a stall. A track is working when any
+   indicator advances between checks — files modified, tests added or updated,
+   validation running or recently completed, or partial results returned. If
+   anything advanced, leave the agent alone in the same worktree and scope; do
+   not nudge, rescue, or intervene.
+2. **Stall suspected** — reached only when **all** hold: no meaningful progress
+   across at least **3** consecutive checks (or the configured
+   `rescue-min-stall-checks`), and no final result, explicit blocker, or
+   partial checkpoint in that window. A single missed check, or a
+   slow-but-progressing agent, is not stall evidence.
+3. **Nudge** — ask the original agent for current progress, blockers, and the
+   smallest next step it can complete. **Never skip this**: it costs one
+   message, preserves the agent's context, and resolves most apparent stalls.
+   If it resumes, reset the stall counter and return to *working*. If it
+   reports a blocker, or does not respond, go to *rescue or stop*.
+4. **Rescue or stop** —
+   prefer same-agent continuation in the same worktree and scope first,
+   narrowing scope only when the agent's report proves the original scope
+   cannot finish safely;
+   do **not** spawn a second rescue agent or duplicate the track by default.
+   Spawn a replacement **only** once the
+   original is confirmed terminated (Core Rule 5) and its context is
+   irrecoverable: scope the replacement to the remaining work, pass it the
+   original's partial results, count it against the concurrency cap, and allow
+   at most **1** replacement per track. A track stops when it exhausts its
+   hard budget — a maximum number of delegation rounds, not wall time —
+   when rescue fails, or when the developer cancels it. Reaching hard budget
+   triggers escalation or stop; it does **not** automatically create a rescue
+   agent. Record partial results, files touched, tests written, and unresolved
+   items in the batch summary before releasing the work surface.
 
 The coordinator re-evaluates track status after every delegation round. Do not wait for a track to go fully silent before checking, and do **not** treat elapsed time alone as stall evidence.
 

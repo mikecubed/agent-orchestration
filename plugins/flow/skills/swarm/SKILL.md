@@ -238,7 +238,7 @@ If a domain agent stalls before completing:
 
 Do not re-spawn a failed domain agent with the same or only slightly narrower scope by default. Continue in place first, and escalate if the current agent still cannot progress.
 
-In Claude Code, domain agents run to completion and return; the coordinator cannot query a running agent mid-turn. Treat an agent that has not returned as still working, and request status or continuation only after it returns (or via background-task output where the runtime exposes it).
+Treat a domain agent that has not returned as still working, and judge progress from observable state (files changed, task output) rather than elapsed time. Both runtimes let the coordinator reach a spawned agent between turns and stop it: Claude Code via `SendMessage` to the agent's name or ID, which resumes it from its transcript with its context intact, and `TaskStop` to terminate it; Copilot CLI via its subagent management (`/tasks`). Continuing the existing agent preserves its context and is always cheaper than replacing it.
 
 ### 6. Run convergence checks
 

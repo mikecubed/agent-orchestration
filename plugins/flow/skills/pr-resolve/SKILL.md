@@ -96,16 +96,20 @@ For comments that become fixes:
 
 **This is a hard prohibition, not guidance.**
 
-The coordinator cannot reliably kill or stop a running agent. Launching a
-rescue agent while the original is still active creates two agents consuming
-quota for one fix's worth of work, doubles rate-limit pressure, and risks
-conflicting writes.
+Two agents on one fix burn quota twice for one fix's worth of work, double
+rate-limit pressure, and risk conflicting writes. Replacing an agent is a
+*stop-then-start* sequence, never an overlap.
+
+The coordinator can stop a running agent — Claude Code's `TaskStop` accepts a
+background agent by name or ID, and Copilot CLI manages subagents through
+`/tasks`. So "I could not stop it" is not a reason to run two. Stop the
+original, confirm it stopped, then start the replacement.
 
 Before any rescue action, the coordinator **must** confirm one of these:
 
 1. the original agent has returned a final result (success or failure);
-2. the original agent has timed out or crashed and the runtime has reclaimed
-   the process;
+2. the original agent has timed out, crashed, or been stopped by the
+   coordinator, and the runtime has reclaimed it;
 3. the original agent has explicitly reported that it cannot proceed.
 
 If the coordinator cannot confirm termination, **the agent is not stalled —
@@ -114,18 +118,23 @@ it is still working.** In that case:
 - do not spawn a rescue agent;
 - do not duplicate the fix attempt;
 - send a **continuation nudge** (ask for status, blockers, and the smallest
-  next step) and wait for a response before re-evaluating.
+  next step) and wait for a response before re-evaluating. In Claude Code
+  deliver it with `SendMessage` to the agent's name or ID, which resumes it
+  from its transcript with its context intact.
 
 A rescue agent, when eventually justified, replaces the original — it does
 not run alongside it.
 
 ### 4. Hard concurrency cap for fix batches
 
-When delegating to `/flow:parallel-impl` for
-independent fix batches (Workflow Step 3), the same `max-parallel-tracks` cap applies.
-Read the cap from `.flow/defaults.json` →
-`concurrency.max-parallel-tracks` (default: **2**). The developer may
-override the cap with an explicit instruction.
+The caps exist to bound quota burn rate — concurrent agents consume 5-hour and
+weekly usage limits in parallel. When delegating to `/flow:parallel-impl` for
+independent fix batches (Workflow Step 3), the same `max-parallel-tracks` cap
+applies. Read the cap from `.flow/defaults.json` →
+`concurrency.max-parallel-tracks` (default: **3**), and cap concurrent
+reviewers with `concurrency.max-parallel-reviews` (default: **3**) — a
+top-tier reviewer is the most expensive agent this workflow spawns. The
+developer may override either cap with an explicit instruction.
 
 Fix batches that are not delegated to the parallel-impl (e.g.,
 serial fixes handled directly by this skill) are not subject to the cap but
