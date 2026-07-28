@@ -78,6 +78,28 @@ function run(command, args, options = {}) {
   });
 }
 
+/**
+ * Copilot CLI reads its configuration from COPILOT_HOME. The `--config-dir`
+ * flag that used to do this is deprecated, so isolation is expressed as an
+ * environment override on the spawned process instead of an argument.
+ */
+function copilotEnv(copilotHome, options = {}) {
+  return {
+    ...options,
+    env: { ...process.env, ...options.env, COPILOT_HOME: copilotHome },
+  };
+}
+
+function withTempCopilotHome(callback) {
+  const copilotHome = fs.mkdtempSync(path.join(os.tmpdir(), 'copilot-runtime-'));
+
+  try {
+    return callback(copilotHome);
+  } finally {
+    fs.rmSync(copilotHome, { recursive: true, force: true });
+  }
+}
+
 function tryRun(command, args, options = {}) {
   try {
     return {
@@ -132,53 +154,78 @@ function listSkillNames(root, relativeSkillDir) {
     .sort();
 }
 
-function verifyCopilotRuntime(pluginRoot, relativeSkillDir) {
-  if (!hasCommand('copilot')) {
-    console.log('Skipping Copilot runtime verification: `copilot` is not installed.');
-    return;
-  }
-
+/**
+ * Content verification: does the plugin in the working tree actually load and
+ * expose its skills? Uses session-only `--plugin-dir` loading, which installs
+ * nothing and therefore verifies the working tree rather than a published
+ * release. This mirrors the Claude Code check below.
+ *
+ * COPILOT_HOME isolation is required for the result to mean anything: without
+ * it, a globally installed copy of the same plugin would satisfy the
+ * assertions even if `--plugin-dir` loading were broken.
+ */
+function verifyCopilotPluginLoading(pluginRoot, relativeSkillDir) {
   const pluginManifest = readJson(pluginRoot, 'plugin.json');
   const pluginName = pluginManifest.name;
   const skillNames = listSkillNames(pluginRoot, relativeSkillDir);
-  const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'copilot-runtime-'));
 
-  try {
-    console.log(`Verifying Copilot plugin install/list/uninstall for ${pluginName} in an isolated config dir...`);
+  console.log(`Verifying Copilot plugin loading in session-only mode for ${pluginName}...`);
 
-    run('copilot', ['plugin', 'install', '--config-dir', configDir, pluginRoot]);
+  const loadedSkills = withTempCopilotHome((copilotHome) => run(
+    'copilot',
+    [
+      '-p',
+      'List the plugin-qualified skill names loaded from this plugin, one per line and nothing else.',
+      '--plugin-dir',
+      pluginRoot,
+      '--allow-all-tools',
+      '--output-format',
+      'text',
+    ],
+    copilotEnv(copilotHome, { cwd: pluginRoot }),
+  ));
 
-    const installed = run('copilot', ['plugin', 'list', '--config-dir', configDir]);
+  for (const skillName of skillNames) {
+    const qualifiedSkillName = `${pluginName}:${skillName}`;
+    assert.ok(
+      outputIncludesQualifiedSkill(loadedSkills, qualifiedSkillName),
+      `Expected Copilot runtime output to include ${qualifiedSkillName}.\n${loadedSkills}`,
+    );
+  }
+}
+
+/**
+ * Packaging verification: does the install/list/uninstall round-trip work?
+ * Deliberately separate from content verification above, because this check
+ * is on a deprecated path — Copilot has announced that only
+ * `plugin@marketplace` installs will be supported in a future release.
+ *
+ * It is NOT replaceable by a marketplace install: that would resolve the
+ * published repository instead of the working tree, turning a pre-merge gate
+ * into a check of whatever is already on the default branch. When the
+ * deprecation lands, this check moves to a published-version install or is
+ * dropped — by then `verifyCopilotPluginLoading` already covers everything
+ * that matters before merge.
+ */
+function verifyCopilotPackaging(pluginRoot) {
+  const pluginManifest = readJson(pluginRoot, 'plugin.json');
+  const pluginName = pluginManifest.name;
+
+  console.log(`Verifying Copilot plugin install/list/uninstall for ${pluginName} in an isolated COPILOT_HOME...`);
+
+  withTempCopilotHome((copilotHome) => {
+    run('copilot', ['plugin', 'install', pluginRoot], copilotEnv(copilotHome));
+
+    const installed = run('copilot', ['plugin', 'list'], copilotEnv(copilotHome));
     assert.ok(
       outputIncludesToken(installed, pluginName),
       `Expected Copilot plugin list to include ${pluginName}.\n${installed}`,
     );
 
-    const loadedSkills = run(
-      'copilot',
-      [
-        '-p',
-        'List the plugin-qualified skill names loaded from this plugin, one per line and nothing else.',
-        '--config-dir',
-        configDir,
-        '--allow-all-tools',
-        '--output-format',
-        'text',
-      ],
-      { cwd: pluginRoot },
-    );
-
-    for (const skillName of skillNames) {
-      const qualifiedSkillName = `${pluginName}:${skillName}`;
-      assert.ok(
-        outputIncludesQualifiedSkill(loadedSkills, qualifiedSkillName),
-        `Expected Copilot runtime output to include ${qualifiedSkillName}.\n${loadedSkills}`,
-      );
-    }
-
     const uninstallResult = tryRun(
       'copilot',
-      ['plugin', 'uninstall', '--config-dir', configDir, pluginName],
+      ['plugin', 'uninstall', pluginName],
+      copilotEnv(copilotHome),
     );
 
     if (!uninstallResult.ok) {
@@ -192,12 +239,20 @@ function verifyCopilotRuntime(pluginRoot, relativeSkillDir) {
       }
 
       console.warn(
-        `Copilot uninstall skipped for ${pluginName}: CLI reported the plugin missing in isolated config; removing config dir instead.`,
+        `Copilot uninstall skipped for ${pluginName}: CLI reported the plugin missing in isolated config; removing COPILOT_HOME instead.`,
       );
     }
-  } finally {
-    fs.rmSync(configDir, { recursive: true, force: true });
+  });
+}
+
+function verifyCopilotRuntime(pluginRoot, relativeSkillDir) {
+  if (!hasCommand('copilot')) {
+    console.log('Skipping Copilot runtime verification: `copilot` is not installed.');
+    return;
   }
+
+  verifyCopilotPluginLoading(pluginRoot, relativeSkillDir);
+  verifyCopilotPackaging(pluginRoot);
 }
 
 function verifyClaudePlugin(pluginRoot, relativeSkillDir) {

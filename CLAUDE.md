@@ -11,7 +11,8 @@ This repository is an umbrella marketplace repo for **GitHub Copilot CLI** and *
 - Use Node 22 or newer.
 - Install dependencies with `npm install`.
 - Run umbrella validation with `npm test` or `npm run validate:plugin`.
-- Run runtime verification with `npm run validate:runtime`. This performs isolated install/list/uninstall checks and session-only plugin loading checks for both plugin bundles in Copilot CLI and Claude Code.
+- Run runtime verification with `npm run validate:runtime`. For every plugin bundle this performs session-only plugin loading checks (Copilot CLI and Claude Code both via `--plugin-dir`, so the working tree is what gets verified) plus an isolated install/list/uninstall packaging check on Copilot CLI. Pass plugin names to narrow the run, e.g. `node scripts/verify-runtime.mjs flow`.
+- Copilot CLI isolation uses the `COPILOT_HOME` environment variable; `--config-dir` is deprecated. The packaging check still installs from a local path, which Copilot has deprecated in favour of `plugin@marketplace` installs — see `scripts/verify-runtime.mjs` for why that check cannot simply move to a marketplace install.
 - Run the umbrella-only test file with `node --test test/umbrella-layout.test.js`.
 - Run the flow plugin test file with `node --test plugins/flow/test/plugin-layout.test.js`.
 - Run the ccc plugin test file with `node --test plugins/ccc/test/plugin-layout.test.js`.
