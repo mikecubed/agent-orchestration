@@ -243,9 +243,11 @@ parallel run:
   itself into an external worktree in either runtime, so the packet must carry
   the path.
 - **Copilot path access.** Copilot refuses any operation against a path
-  outside the project directory until it is allowed. Pass
-  `--add-dir <worktree>` at launch (or `/add-dir` in session) for each track
-  worktree, or the track fails on its first file operation.
+  outside the project directory until it is allowed. Track worktrees are
+  created mid-session, so grant each one with `/add-dir` after it exists and
+  before its implementer launches; `--add-dir` only helps for paths known
+  before the session starts. Without the grant the track fails on its first
+  file operation.
 - **Per-role models.** On Claude Code, role-agent frontmatter is the natural
   place for your own preferences. On Copilot CLI, `/subagents` tunes Copilot's
   own subagent roster and does not list plugin-provided agents, so per-role

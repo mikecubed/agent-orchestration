@@ -524,8 +524,10 @@ describe('flow skills layout', () => {
       'the concurrency cap rationale must be quota burn rate, not runtime capacity');
     assert.doesNotMatch(text, /hope the runtime can handle it/i,
       'parallel-impl must not justify the concurrency cap by runtime capacity');
-    assert.match(text, /concurrency\.max-parallel-reviews/,
-      'parallel-impl must cap concurrent top-tier reviewers, not just implementers');
+    assert.match(text, /\*\*Cap concurrent reviewers too\.\*\*/,
+      'parallel-impl must keep the reviewer-cap rule itself, not merely mention the key');
+    assert.match(text, /`concurrency\.max-parallel-reviews` from/,
+      'the reviewer cap must be read from the defaults contract');
     assert.match(text, /`Workflow` tool/,
       'parallel-impl must name the Workflow escalation rung');
     assert.match(text, /carry this skill's caps \*\*inside the script\*\*/,
@@ -539,12 +541,16 @@ describe('flow skills layout', () => {
     assert.match(text, /reported working in the dedicated external worktree path assigned to this track/i);
     assert.match(text, /git -C <worktree>/,
       'parallel-impl must tell implementers to reach their worktree by absolute path — a pinned subagent cannot relocate into an external worktree');
-    assert.match(text, /--add-dir/,
-      'parallel-impl must tell Copilot CLI coordinators to allow each external worktree path — external paths are refused outright otherwise');
+    assert.match(text, /`\/add-dir`/,
+      'parallel-impl must name /add-dir — track worktrees are created mid-session, so --add-dir cannot apply');
+    assert.match(text, /`--add-dir` only helps when the paths are\s+known before the session starts/,
+      'parallel-impl must explain why --add-dir does not apply, so the guidance is not "fixed" back');
     assert.doesNotMatch(text, /isolation: "worktree"[^.]*external worktree path/i,
       'parallel-impl must not pair Agent-tool worktree isolation with a caller-chosen external path — the Agent tool has no path parameter');
     assert.match(templates, /Track branch:/);
     assert.match(templates, /Worktree path: <external path outside project root>/);
+    assert.match(templates, /Worktree used: <absolute path the implementer reported working in/,
+      'the track report must carry the field the batch checklist reads to verify worktree entry');
     assert.match(templates, /Commit status:/);
     assert.match(readme, /isolated track branches and external worktrees/i);
     assert.match(readme, /TDD and concise design-quality expectations/i);
@@ -583,8 +589,8 @@ describe('flow skills layout', () => {
       'pr-resolve must not claim the coordinator cannot stop an agent — TaskStop exists');
     assert.match(text, /bound quota burn rate/i,
       'pr-resolve must state the quota-burn rationale for its concurrency cap');
-    assert.match(text, /concurrency\.max-parallel-reviews/,
-      'pr-resolve must cap concurrent top-tier reviewers, not just implementers');
+    assert.match(text, /cap concurrent\s+reviewers with `concurrency\.max-parallel-reviews`/,
+      'pr-resolve must carry the reviewer-cap instruction, not merely mention the key');
   });
 
   it('keeps pr-resolve skeptical about review comments and records verdicts separately from actions', () => {
@@ -829,16 +835,22 @@ describe('flow skills layout', () => {
 
     // The two concurrency caps are behavioral contracts: the skills state 3,
     // so the contract doc must not drift back to 2 or drop the review cap.
-    assert.match(defaults, /`max-parallel-tracks`[\s\S]{0,400}?Default: `3`/,
-      'the defaults contract must keep max-parallel-tracks at 3');
-    assert.match(defaults, /`max-parallel-reviews`[\s\S]{0,400}?Default: `3`/,
-      'the defaults contract must keep max-parallel-reviews at 3');
+    for (const key of ['max-parallel-tracks', 'max-parallel-reviews']) {
+      // Anchor to the single bullet for this key: an unbounded window reaches
+      // the neighbouring key's `Default: 3` and passes on a reverted value.
+      const entry = defaults.match(new RegExp(`^- \`${key}\`:[\\s\\S]*?(?=\n- \`|\n\n)`, 'm'));
+      assert.ok(entry, `defaults contract must document ${key}`);
+      assert.match(entry[0], /Default: `3`/,
+        `the defaults contract must keep ${key} at 3`);
+    }
     assert.match(defaults, /bound \*\*quota burn rate\*\*/,
       'the defaults contract must state why the caps exist');
     for (const skill of ['parallel-impl', 'pr-resolve']) {
       const text = readText(ROOT, path.join('skills', skill, 'SKILL.md'));
-      assert.match(text, /max-parallel-tracks`?[\s\S]{0,200}?\*\*3\*\*|default: 3/,
-        `${skill} must agree with the defaults contract on the track cap`);
+      assert.doesNotMatch(text, /\*\*2\*\* concurrent implementer agents|baked-in default of 2|`concurrency\.max-parallel-tracks` \(default: \*\*2\*\*\)/,
+        `${skill} must not state the pre-3.3.0 track cap of 2`);
+      assert.match(text, /max-parallel-tracks/,
+        `${skill} must reference the track cap key`);
     }
     assert.match(defaults, /artifact sink normalization/i);
     assert.match(state, /\.flow\/state\.json/);

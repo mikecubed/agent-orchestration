@@ -133,7 +133,9 @@ function tryRun(command, args, options = {}) {
  * contains only `sdd-plan` and would pass while `plan` is genuinely missing.
  */
 function outputIncludesToken(output, expectedToken) {
-  const normalize = (token) => token.replace(/^[-*\u2022\s]+/, '').replace(/^[`'"(\[]+|[`'"),.;:\]]+$/g, '');
+  const normalize = (token) => token
+    .replace(/^[-\u2022\s]+/, '')
+    .replace(/^[`'"(\[*]+|[`'"),.;:\]*]+$/g, '');
 
   return output
     .split(/\r?\n/)
@@ -403,6 +405,24 @@ function main() {
 
 // Only drive the CLIs when invoked directly, so importing this module for
 // tests does not spawn `copilot` and `claude`.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+//
+// `import.meta.url` is realpath-resolved by Node, so `process.argv[1]` must be
+// too. Comparing the raw argv path makes the script a silent no-op (exit 0,
+// verifying nothing) whenever the repo is reached through a symlinked path.
+if (isDirectInvocation()) {
   main();
+}
+
+function isDirectInvocation() {
+  const entryPath = process.argv[1];
+
+  if (!entryPath) {
+    return false;
+  }
+
+  try {
+    return import.meta.url === pathToFileURL(fs.realpathSync(entryPath)).href;
+  } catch {
+    return import.meta.url === pathToFileURL(entryPath).href;
+  }
 }

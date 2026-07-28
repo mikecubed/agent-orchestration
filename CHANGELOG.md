@@ -112,6 +112,26 @@ including one of the same class as its headline bug:
   where shipped frontmatter silently overrides it; the `/subagents` claim was
   stated more absolutely than the evidence supports.
 
+### Readiness-gate follow-ups
+
+A final `pr-ready` pass on the whole branch found three blockers, all fixed here:
+
+- `scripts/verify-runtime.mjs` compared `import.meta.url` against a
+  non-realpath'd `process.argv[1]`, so invoking the harness through any
+  symlinked path made it exit 0 having verified nothing. Both sides are now
+  realpath-resolved.
+- `README.md` and `docs/workflow-usage-guide.md` told Copilot users to grant
+  worktree access with `--add-dir` at launch, contradicting `parallel-impl`,
+  which explains that track worktrees are created mid-session and only
+  `/add-dir` can apply.
+- The test guarding that instruction pinned `--add-dir`, i.e. the wrong side of
+  the contradiction, so correcting the docs would have failed CI.
+
+Several assertions added earlier in this release were also found not to guard
+what they claimed — reverting `max-parallel-tracks` to 2, or deleting the
+reviewer-cap rule outright, both passed. They are now anchored to the specific
+rule text and mutation-verified.
+
 ### Notes for existing users
 
 Two behavioral defaults changed: the parallel-track cap (2 → 3) and `debug`'s

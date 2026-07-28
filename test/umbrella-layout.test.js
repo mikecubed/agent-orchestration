@@ -169,7 +169,7 @@ describe('runtime verification name matching', () => {
   });
 
   it('matches names through the decoration runtimes add to list output', () => {
-    for (const line of ['- plan', '`plan`', '  plan,', '"plan"', '(plan)', '* plan;']) {
+    for (const line of ['- plan', '`plan`', '  plan,', '"plan"', '(plan)', '* plan;', '- **plan**', '**plan**']) {
       assert.equal(outputIncludesToken(line, 'plan'), true, `expected a match in ${JSON.stringify(line)}`);
     }
 

@@ -146,11 +146,11 @@ Defines hard caps on parallel agent execution and rescue behavior shared by
 parallelism-capable workflows that explicitly consume these defaults
 (`parallel-impl`, `pr-resolve`).
 
-Supported keys in this phase:
-
 These caps exist to bound **quota burn rate** — concurrent agents consume
 5-hour and weekly usage limits in parallel — not to protect runtime capacity.
 Evaluate any change to them against burn rate first.
+
+Supported keys in this phase:
 
 - `max-parallel-tracks`: integer, maximum number of concurrent implementer
   agents the coordinator may have running at once. Tracks beyond this limit

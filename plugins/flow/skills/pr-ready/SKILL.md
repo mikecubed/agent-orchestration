@@ -198,7 +198,7 @@ Do not treat every automated finding as truth. Ground them in the actual code an
 
 #### Blocker verification
 
-Adversarially verify each `blocker` finding before it reaches the verdict: send the finding and the relevant code context to a read-only verification pass on the `flow:reviewer` agent, which both runtimes resolve by that plugin-qualified name with the instruction to **refute** the finding against the actual code. A finding that survives refutation stays a blocker; a refuted finding is downgraded with the refutation recorded. Bound the pass to blocker findings only. When there are no blockers, skip it and record `Blocker verification: skipped` in the readiness report.
+Adversarially verify each `blocker` finding before it reaches the verdict: send the finding and the relevant code context to a read-only verification pass on the `flow:reviewer` agent — which both runtimes resolve by that plugin-qualified name — with the instruction to **refute** the finding against the actual code. A finding that survives refutation stays a blocker; a refuted finding is downgraded with the refutation recorded. Bound the pass to blocker findings only. When there are no blockers, skip it and record `Blocker verification: skipped` in the readiness report.
 
 ### 5. Run a final whole-diff review
 

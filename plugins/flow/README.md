@@ -173,7 +173,7 @@ specialist phases:
    The coordinator provisions each track's worktree and the implementer works
    inside it by absolute path — a spawned agent cannot relocate itself into an
    external worktree in either runtime. On Copilot CLI, allow each worktree
-   path with `--add-dir` before launching its track; without it the track fails
+   path with `/add-dir` before launching its track; without it the track fails
    on its first file operation. Concurrency caps exist to bound how fast a
    batch burns 5-hour and weekly usage limits: three implementers and three
    top-tier reviewers by default, with scouts exempt.

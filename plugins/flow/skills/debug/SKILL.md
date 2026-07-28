@@ -39,7 +39,7 @@ Before you start, identify:
 - the repository's validation commands and the specific failing test or reproduction steps;
 - the relevant code area (files, modules, subsystems);
 - `max-failed-attempts` — the number of failed hypotheses before the skill triggers a
-  context-hygiene pause (default: **3**);
+  context-hygiene checkpoint (default: **3**);
 - where durable debugging artifacts should live (default: `.agent/SESSION.md`).
 
 If `max-failed-attempts` is not provided by the developer, use **3**.
@@ -220,7 +220,7 @@ Narrow the reproduction to the smallest failing case:
    `## Failed Hypotheses` if they were previously considered as causes.
 4. If the hypothesis is refuted during isolation: record it in `## Failed Hypotheses`, return
    to Phase 1 for the next hypothesis, and increment the failed-attempt counter.
-5. If `max-failed-attempts` is reached: trigger the **context-hygiene cycle** (see Core
+5. If `max-failed-attempts` is reached: trigger the **context-hygiene checkpoint** (see Core
    Rules §3) before continuing.
 
 Write `.agent/SESSION.md` at the end of this phase as a complete, schema-compliant
@@ -310,9 +310,9 @@ If any item is FAIL: surface the failing item and do not declare the session don
 ## Stop Conditions
 
 - the bug is not reproducible after exhausting all available hypotheses and a rescue attempt
-  (context-hygiene pause) has been completed;
-- the developer chooses to stop rather than continue in a fresh session after context-hygiene
-  rescue;
+  (context-hygiene checkpoint) has been completed;
+- the developer asks to stop at a context-hygiene checkpoint. Declining the
+  offered fresh session is **not** a stop — Core Rule 3 continues in place;
 - the fix causes regressions that cannot be resolved without significant scope expansion;
 - the developer asks to stop.
 

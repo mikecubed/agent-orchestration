@@ -120,7 +120,8 @@ it is still working.** In that case:
 - send a **continuation nudge** (ask for status, blockers, and the smallest
   next step) and wait for a response before re-evaluating. In Claude Code
   deliver it with `SendMessage` to the agent's name or ID, which resumes it
-  from its transcript with its context intact.
+  from its transcript with its context intact; in Copilot CLI, reach the
+  subagent through its task management (`/tasks`).
 
 A rescue agent, when eventually justified, replaces the original — it does
 not run alongside it.
