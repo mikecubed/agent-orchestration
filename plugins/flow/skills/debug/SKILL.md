@@ -1,6 +1,6 @@
 ---
 name: debug
-description: Structured four-phase debugging workflow (hypothesis → reproduce → isolate → fix) with mandatory context-hygiene pause-and-resume after N failed attempts.
+description: Structured four-phase debugging workflow (hypothesis → reproduce → isolate → fix) with a mandatory context-hygiene checkpoint after N failed attempts.
 ---
 
 > References to plugin documentation files (e.g. `docs/workflow-artifact-templates.md`) refer to the plugin-level `docs/` directory (`../../docs/` relative to this file). Other `docs/` paths (such as artifact output destinations) refer to the target project.
@@ -39,7 +39,7 @@ Before you start, identify:
 - the repository's validation commands and the specific failing test or reproduction steps;
 - the relevant code area (files, modules, subsystems);
 - `max-failed-attempts` — the number of failed hypotheses before the skill triggers a
-  context-hygiene pause (default: **3**);
+  context-hygiene checkpoint (default: **3**);
 - where durable debugging artifacts should live (default: `.agent/SESSION.md`).
 
 If `max-failed-attempts` is not provided by the developer, use **3**.
@@ -112,21 +112,29 @@ with:
 sessions. Before forming new hypotheses, scan this section and treat all listed entries as
 definitively ruled out.
 
-### 3. Context hygiene is mandatory after N failures
+### 3. A context-hygiene checkpoint is mandatory after N failures
 
 When the failed-attempt counter reaches `max-failed-attempts`:
 
 1. Stop forming new hypotheses.
-2. Write ALL current state to `.agent/SESSION.md`, including every ruled-out hypothesis in
-   `## Failed Hypotheses` marked DO-NOT-RETRY.
-3. Announce the pause to the developer: "Context hygiene pause — [N] hypotheses failed.
-   Saved to SESSION.md. Starting fresh session with only confirmed facts and ruled-out paths."
-4. In the resumed session, load ONLY:
-   - confirmed reproduction steps;
-   - ruled-out areas (from `## Failed Hypotheses`);
-   - last isolation state;
-   - any confirmed-good sub-components.
-5. Do **not** re-attempt any hypothesis in `## Failed Hypotheses`.
+2. **Mandatory** — write ALL current state to `.agent/SESSION.md`, including every
+   ruled-out hypothesis in `## Failed Hypotheses` marked DO-NOT-RETRY. This is the
+   part that carries the value: it is what stops the same dead end being explored
+   twice, in this session or a later one.
+3. Report the checkpoint to the developer: "[N] hypotheses failed, all saved to
+   SESSION.md as DO-NOT-RETRY." Then **offer** a fresh session — repeated failures
+   often mean the accumulated context is now working against you, and a reset that
+   loads only confirmed facts frequently succeeds where continuing does not.
+   The developer may decline; if they do, continue in place.
+4. Whether resuming fresh or continuing, work from confirmed reproduction steps,
+   ruled-out areas (from `## Failed Hypotheses`), the last isolation state, and any
+   confirmed-good sub-components. On a fresh session, load **only** those.
+5. Resume hypothesis formation from that context — the step-1 stop applies until the
+   checkpoint is written and the reset is accepted or declined, not afterwards.
+   Reset the failed-attempt counter so the next checkpoint lands after another
+   `max-failed-attempts` failures.
+6. Do **not** re-attempt any hypothesis in `## Failed Hypotheses`. This holds in
+   every case — it is not conditional on the reset.
 
 ### 4. Fix requires a failing test first
 
@@ -212,7 +220,7 @@ Narrow the reproduction to the smallest failing case:
    `## Failed Hypotheses` if they were previously considered as causes.
 4. If the hypothesis is refuted during isolation: record it in `## Failed Hypotheses`, return
    to Phase 1 for the next hypothesis, and increment the failed-attempt counter.
-5. If `max-failed-attempts` is reached: trigger the **context-hygiene cycle** (see Core
+5. If `max-failed-attempts` is reached: trigger the **context-hygiene checkpoint** (see Core
    Rules §3) before continuing.
 
 Write `.agent/SESSION.md` at the end of this phase as a complete, schema-compliant
@@ -266,15 +274,16 @@ Write `.agent/SESSION.md` as a complete, schema-compliant document (see
 fields are required:
 - `current-task`: the bug description being investigated
 - `current-phase`: `"context-hygiene-pause"`
-- `next-action`: `"resume in fresh session — load confirmed steps + Failed Hypotheses only"`
+- `next-action`: `"resume with confirmed steps + Failed Hypotheses only"` (add
+  `" — in a fresh session"` when the developer accepted the reset)
 - `workspace`: the active branch or PR reference
 - `last-updated`: current ISO-8601 timestamp
 
 Include all five `##` sections (`Decisions`, `Files Touched`, `Open Questions`, `Blockers`,
 `Failed Hypotheses`), populating `## Failed Hypotheses` with every ruled-out hypothesis
-(DO-NOT-RETRY). Announce the pause. Begin a fresh session loading only the allowed context
-(see Core Rules §3). The fresh session MUST NOT re-attempt any hypothesis in
-`## Failed Hypotheses`.
+(DO-NOT-RETRY). Announce the checkpoint and offer a fresh session (see Core Rules §3); the
+developer may decline and continue in place. Either way, work only from the allowed context,
+and MUST NOT re-attempt any hypothesis in `## Failed Hypotheses`.
 
 ## Required Gates
 
@@ -301,9 +310,9 @@ If any item is FAIL: surface the failing item and do not declare the session don
 ## Stop Conditions
 
 - the bug is not reproducible after exhausting all available hypotheses and a rescue attempt
-  (context-hygiene pause) has been completed;
-- the developer chooses to stop rather than continue in a fresh session after context-hygiene
-  rescue;
+  (context-hygiene checkpoint) has been completed;
+- the developer asks to stop at a context-hygiene checkpoint. Declining the
+  offered fresh session is **not** a stop — Core Rule 3 continues in place;
 - the fix causes regressions that cannot be resolved without significant scope expansion;
 - the developer asks to stop.
 

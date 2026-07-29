@@ -56,7 +56,7 @@ Use separate roles for:
 
 The coordinator shares the SWARM.md factual brief with all agents. The coordinator does **not** share one agent's conclusions or assessments with another agent before synthesis; only factual context (file lists, task boundaries, validation commands, known dependencies) flows between roles.
 
-In Claude Code, run the scout on the built-in `Explore` agent (or the plugin's `flow:scout`), domain agents via the Agent tool at the domain tier from the table below, the synthesizer on the plugin's `flow:synthesizer` agent, and the reviewer on the plugin's `flow:reviewer` agent (read-only tools). In Copilot CLI, spawn generic per-role agents with the models from the table below.
+Run the scout on the plugin's `flow:scout` agent, domain agents at the domain tier from the table below, the synthesizer on `flow:synthesizer`, and the reviewer on `flow:reviewer` (read-only tools). Both runtimes resolve these plugin-qualified names; they differ only in spawn mechanics, with Claude Code using the Agent tool — where the built-in `Explore` agent is an equally good scout for pure search — and Copilot CLI spawning subagents, including its `/fleet` mode for parallel execution. Copilot's `/subagents` does not surface plugin-provided role agents, so per-role overrides there go in `.copilot/models.yaml`.
 
 ### Token Budget by Mode
 
@@ -225,7 +225,7 @@ For each domain agent:
    - scope boundary — it must not touch files outside its domain;
    - instruction to report blockers immediately rather than expanding scope;
 2. track agent status in SWARM.md;
-3. monitor for progress using the same stall policy as parallel-impl (soft budget → stall evidence → same-agent rescue/escalation → hard budget → stopped).
+3. monitor for progress using the same stall policy as parallel-impl (working → stall suspected → nudge → rescue or stop), and never skip the nudge — it preserves the agent's context and resolves most apparent stalls.
 
 ### 5. Coordinator rescue policy
 
@@ -238,7 +238,7 @@ If a domain agent stalls before completing:
 
 Do not re-spawn a failed domain agent with the same or only slightly narrower scope by default. Continue in place first, and escalate if the current agent still cannot progress.
 
-In Claude Code, domain agents run to completion and return; the coordinator cannot query a running agent mid-turn. Treat an agent that has not returned as still working, and request status or continuation only after it returns (or via background-task output where the runtime exposes it).
+Treat a domain agent that has not returned as still working, and judge progress from observable state (files changed, task output) rather than elapsed time. Both runtimes let the coordinator reach a spawned agent between turns and stop it: Claude Code via `SendMessage` to the agent's name or ID, which resumes it from its transcript with its context intact, and `TaskStop` to terminate it; Copilot CLI via its subagent management (`/tasks`). Continuing the existing agent preserves its context and is always cheaper than replacing it.
 
 ### 6. Run convergence checks
 

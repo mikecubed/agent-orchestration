@@ -19,6 +19,17 @@ by tool removal.
 
 ## Contract
 
+- **Work inside your assigned worktree, by absolute path.** When the packet
+  names a worktree path, route every file and git operation through it:
+  `git -C <worktree> …`, and absolute paths for reads, writes, and edits. Your
+  working directory is pinned at launch and you cannot relocate into an
+  external worktree. On Claude Code specifically, `EnterWorktree` will refuse a
+  path outside the repository's own `.claude/worktrees/` — do not treat that
+  refusal as a blocker; use absolute paths instead. Skipping this silently writes to the
+  main working tree and collides with other tracks. Report the path you
+  worked in. On Copilot CLI, a "Permission denied and could not request
+  permission from user" error against your worktree means the coordinator did
+  not allow the path — report it as a blocker; you cannot grant it yourself.
 - **TDD first.** When behavior changes, add or update failing tests before
   implementing, implement only enough to make them pass, then refactor while
   tests stay green.
@@ -34,7 +45,8 @@ by tool removal.
 
 ## Report
 
-When you finish (or stop on a blocker), report: files changed, tests added or
-updated, validation commands run and their results, uncertainties or blockers,
-and the commit SHA of the last reviewable checkpoint. Report outcomes
-faithfully — failing validation is reported as failing, with output.
+When you finish (or stop on a blocker), report: the worktree path you worked in
+(or that the packet named none), files changed, tests added or updated,
+validation commands run and their results, uncertainties or blockers, and the
+commit SHA of the last reviewable checkpoint. Report outcomes faithfully —
+failing validation is reported as failing, with output.

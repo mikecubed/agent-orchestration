@@ -137,6 +137,17 @@ describe('flow skills layout', () => {
     });
   }
 
+  it('references role agents runtime-neutrally rather than downgrading Copilot to generic agents', () => {
+    for (const skill of ['parallel-impl', 'pr-resolve', 'plan', 'swarm', 'map-codebase']) {
+      const text = readText(ROOT, path.join('skills', skill, 'SKILL.md'));
+
+      assert.doesNotMatch(text, /generic per-role agents/i,
+        `${skill} must not tell Copilot CLI to spawn generic agents — it resolves the same flow:* role agents Claude Code does`);
+      assert.match(text, /both runtimes resolve/i,
+        `${skill} must state that role agents resolve on both runtimes`);
+    }
+  });
+
   it('provides sdd-feature as an activation-trigger skill', () => {
     const text = readText(ROOT, path.join('skills', 'sdd-feature', 'SKILL.md'));
 
@@ -194,7 +205,7 @@ describe('flow skills layout', () => {
     assert.match(tasks, /preserve prior task IDs, ordering adjustments, and manually curated notes/i);
   });
 
-  it('provides role agents with structural role separation for Claude Code delegation', () => {
+  it('provides role agents with structural role separation on both runtimes', () => {
     const scout = readText(ROOT, path.join('agents', 'scout.md'));
     const implementer = readText(ROOT, path.join('agents', 'implementer.md'));
     const reviewer = readText(ROOT, path.join('agents', 'reviewer.md'));
@@ -214,6 +225,12 @@ describe('flow skills layout', () => {
       'implementer must document its deliberate full-toolset policy');
     assert.match(implementer, /TDD first/);
     assert.match(implementer, /Stay in scope/);
+    assert.match(implementer, /Work inside your assigned worktree, by absolute path/,
+      'implementer must route file and git operations through its assigned worktree path — the coordinator cannot set its working directory');
+    assert.match(implementer, /`EnterWorktree` will refuse a\s+path outside/,
+      'implementer must know EnterWorktree refuses external paths, so the refusal is not treated as a blocker');
+    assert.match(implementer, /On Claude Code specifically/,
+      'the EnterWorktree note must be scoped to Claude Code — Copilot has no such tool');
 
     assert.equal(frontmatterValue(reviewer, 'name'), 'reviewer');
     assert.equal(frontmatterValue(reviewer, 'model'), 'opus');
@@ -493,13 +510,47 @@ describe('flow skills layout', () => {
     assert.match(text, /prefer same-agent continuation in the same worktree and scope first/i);
     assert.match(text, /do \*\*not\*\* spawn a second rescue agent or duplicate the track by default/i);
     assert.match(text, /do \*\*not\*\* treat elapsed time alone as stall evidence/i);
+    assert.match(text, /working → stall suspected → nudge → rescue or stop/i,
+      'parallel-impl must state the four-state track lifecycle');
+    assert.match(text, /`SendMessage`/,
+      'parallel-impl must name the mechanism that delivers a continuation nudge');
+    assert.match(text, /`TaskStop`/,
+      'parallel-impl must name the mechanism that terminates an agent before replacing it');
+    assert.doesNotMatch(text, /cannot reliably kill or stop a running agent/i,
+      'parallel-impl must not claim the coordinator cannot stop an agent — TaskStop exists');
+    assert.doesNotMatch(text, /cannot query it mid-turn/i,
+      'parallel-impl must not claim a running agent cannot be reached — SendMessage resumes it from its transcript');
+    assert.match(text, /bound quota burn rate/i,
+      'the concurrency cap rationale must be quota burn rate, not runtime capacity');
+    assert.doesNotMatch(text, /hope the runtime can handle it/i,
+      'parallel-impl must not justify the concurrency cap by runtime capacity');
+    assert.match(text, /\*\*Cap concurrent reviewers too\.\*\*/,
+      'parallel-impl must keep the reviewer-cap rule itself, not merely mention the key');
+    assert.match(text, /`concurrency\.max-parallel-reviews` from/,
+      'the reviewer cap must be read from the defaults contract');
+    assert.match(text, /`Workflow` tool/,
+      'parallel-impl must name the Workflow escalation rung');
+    assert.match(text, /carry this skill's caps \*\*inside the script\*\*/,
+      'the Workflow rung must require this skill\'s caps to be carried in-script rather than inheriting the runtime default');
+    assert.doesNotMatch(text, /more than 2 clearly independent ready tracks/i,
+      'the escalation trigger must track the configured cap, not a hardcoded 2');
     assert.match(text, /committed and pushed/i);
     assert.match(text, /PR has been created or updated/i);
     assert.match(text, /\/flow:pr-publish/);
     assert.match(text, /local-only execution/i);
-    assert.match(text, /Track work ran in a dedicated external worktree path outside the project directory/i);
+    assert.match(text, /reported working in the dedicated external worktree path assigned to this track/i);
+    assert.match(text, /git -C <worktree>/,
+      'parallel-impl must tell implementers to reach their worktree by absolute path — a pinned subagent cannot relocate into an external worktree');
+    assert.match(text, /`\/add-dir`/,
+      'parallel-impl must name /add-dir — track worktrees are created mid-session, so --add-dir cannot apply');
+    assert.match(text, /`--add-dir` only helps when the paths are\s+known before the session starts/,
+      'parallel-impl must explain why --add-dir does not apply, so the guidance is not "fixed" back');
+    assert.doesNotMatch(text, /isolation: "worktree"[^.]*external worktree path/i,
+      'parallel-impl must not pair Agent-tool worktree isolation with a caller-chosen external path — the Agent tool has no path parameter');
     assert.match(templates, /Track branch:/);
     assert.match(templates, /Worktree path: <external path outside project root>/);
+    assert.match(templates, /Worktree used: <absolute path the implementer reported working in/,
+      'the track report must carry the field the batch checklist reads to verify worktree entry');
     assert.match(templates, /Commit status:/);
     assert.match(readme, /isolated track branches and external worktrees/i);
     assert.match(readme, /TDD and concise design-quality expectations/i);
@@ -514,12 +565,32 @@ describe('flow skills layout', () => {
     const text = readText(ROOT, path.join('skills', 'swarm', 'SKILL.md'));
     const guide = readText(ROOT, path.join('docs', 'workflow-usage-guide.md'));
 
-    assert.match(text, /soft budget → stall evidence → same-agent rescue\/escalation → hard budget → stopped/i);
+    assert.match(text, /working → stall suspected → nudge → rescue or stop/i,
+      'swarm must cite the same lifecycle parallel-impl actually defines');
     assert.match(text, /prefer same-agent continuation in the same domain and context first/i);
+    assert.match(text, /`SendMessage`/,
+      'swarm must name the mechanism that reaches a spawned domain agent between turns');
+    assert.doesNotMatch(text, /cannot query a running agent mid-turn/i,
+      'swarm must not claim a running agent cannot be reached — SendMessage resumes it from its transcript');
     assert.match(text, /do \*\*not\*\* spawn a second rescue domain agent or duplicate the same scope by default/i);
     assert.match(text, /Do not re-spawn a failed domain agent with the same or only slightly narrower scope by default/i);
     assert.match(text, /spawn a new reconciliation agent only when there is one sharply bounded unresolved interface gap/i);
     assert.match(guide, /prefer(?:s)? in-place continuation or escalation over duplicate rescue agents/i);
+  });
+
+  it('keeps pr-resolve rescue mechanics aligned with what the runtimes actually support', () => {
+    const text = readText(ROOT, path.join('skills', 'pr-resolve', 'SKILL.md'));
+
+    assert.match(text, /`TaskStop`/,
+      'pr-resolve must name the mechanism that terminates an agent before replacing it');
+    assert.match(text, /`SendMessage`/,
+      'pr-resolve must name the mechanism that delivers a continuation nudge');
+    assert.doesNotMatch(text, /cannot reliably kill or stop a running agent/i,
+      'pr-resolve must not claim the coordinator cannot stop an agent — TaskStop exists');
+    assert.match(text, /bound quota burn rate/i,
+      'pr-resolve must state the quota-burn rationale for its concurrency cap');
+    assert.match(text, /cap concurrent\s+reviewers with `concurrency\.max-parallel-reviews`/,
+      'pr-resolve must carry the reviewer-cap instruction, not merely mention the key');
   });
 
   it('keeps pr-resolve skeptical about review comments and records verdicts separately from actions', () => {
@@ -703,6 +774,57 @@ describe('flow skills layout', () => {
     assert.match(text, /never mandatory|never.*block.*lifecycle/i);
   });
 
+  it('documents both model-config layers, the per-runtime effort ranges, and the fork hazard', () => {
+    const selection = readText(ROOT, path.join('docs', 'model-selection.md'));
+    const template = readText(ROOT, path.join('docs', 'models-config-template.md'));
+    const prResolve = readText(ROOT, path.join('skills', 'pr-resolve', 'SKILL.md'));
+
+    assert.match(selection, /Runtime-native role config/,
+      'the resolution chain must lead with runtime-native config, which the runtime enforces');
+    assert.match(selection, /project-scoped/i,
+      'models.yaml must be justified by its project scope, since native config is user-scoped');
+    assert.match(selection, /does \*\*not\*\* surface[\s\S]{0,40}?plugin-provided role\s+agents/,
+      'model-selection must record that Copilot /subagents cannot retune flow:* roles');
+    for (const skill of ['parallel-impl', 'pr-resolve', 'plan', 'swarm', 'map-codebase']) {
+      const text = readText(ROOT, path.join('skills', skill, 'SKILL.md'));
+
+      if (/\/subagents/.test(text)) {
+        assert.match(text, /does not surface plugin-provided role agents|rather than `\/subagents`, which does not surface plugin agents/,
+          `${skill} mentions /subagents, so it must also say it does not surface plugin-provided role agents`);
+      }
+
+      assert.match(text, /\.copilot\/models\.yaml/,
+        `${skill} must name the file Copilot users actually use for per-role overrides`);
+    }
+    assert.match(selection, /`xhigh`/,
+      'effort guidance must name the values above high rather than saying "beyond high"');
+    assert.match(selection, /`none`, `minimal`/,
+      'effort guidance must state that Copilot exposes levels below the plugin floor');
+    assert.match(selection, /Never fork the reviewer/i,
+      'the fork independence hazard must be stated in the canonical reference');
+    assert.match(prResolve, /never fork a reviewer/i,
+      'pr-resolve must repeat the fork prohibition where it suggests forking triage');
+    assert.match(selection, /Per-task escalation/,
+      'the matrix must permit a recorded per-item tier escalation');
+  });
+
+  it('keeps debug\'s context-hygiene checkpoint mandatory while the reset stays optional', () => {
+    const text = readText(ROOT, path.join('skills', 'debug', 'SKILL.md'));
+
+    assert.match(text, /\*\*Mandatory\*\* — write ALL current state/,
+      'the SESSION.md write at the checkpoint must stay mandatory');
+    assert.match(text, /DO-NOT-RETRY/,
+      'ruled-out hypotheses must be recorded as DO-NOT-RETRY');
+    assert.match(text, /\*\*offer\*\* a fresh session/,
+      'the fresh session must be offered, not imposed');
+    assert.match(text, /may decline/i,
+      'the developer must be able to decline the reset');
+    assert.doesNotMatch(text, /Begin a fresh session loading only the allowed context/,
+      'the Required Gates section must not still mandate the restart Core Rule 3 now offers');
+    assert.doesNotMatch(text, /mandatory context-hygiene pause-and-resume/,
+      'the description must not still advertise a mandatory pause-and-resume');
+  });
+
   it('publishes the workflow defaults and durable state contracts with the session boundary update', () => {
     const defaults = readText(ROOT, path.join('docs', 'workflow-defaults-contract.md'));
     const state = readText(ROOT, path.join('docs', 'workflow-state-contract.md'));
@@ -710,6 +832,26 @@ describe('flow skills layout', () => {
 
     assert.match(defaults, /\.flow\/defaults\.json/);
     assert.match(defaults, /Override precedence/);
+
+    // The two concurrency caps are behavioral contracts: the skills state 3,
+    // so the contract doc must not drift back to 2 or drop the review cap.
+    for (const key of ['max-parallel-tracks', 'max-parallel-reviews']) {
+      // Anchor to the single bullet for this key: an unbounded window reaches
+      // the neighbouring key's `Default: 3` and passes on a reverted value.
+      const entry = defaults.match(new RegExp(`^- \`${key}\`:[\\s\\S]*?(?=\n- \`|\n\n)`, 'm'));
+      assert.ok(entry, `defaults contract must document ${key}`);
+      assert.match(entry[0], /Default: `3`/,
+        `the defaults contract must keep ${key} at 3`);
+    }
+    assert.match(defaults, /bound \*\*quota burn rate\*\*/,
+      'the defaults contract must state why the caps exist');
+    for (const skill of ['parallel-impl', 'pr-resolve']) {
+      const text = readText(ROOT, path.join('skills', skill, 'SKILL.md'));
+      assert.doesNotMatch(text, /\*\*2\*\* concurrent implementer agents|baked-in default of 2|`concurrency\.max-parallel-tracks` \(default: \*\*2\*\*\)/,
+        `${skill} must not state the pre-3.3.0 track cap of 2`);
+      assert.match(text, /max-parallel-tracks/,
+        `${skill} must reference the track cap key`);
+    }
     assert.match(defaults, /artifact sink normalization/i);
     assert.match(state, /\.flow\/state\.json/);
     assert.match(state, /automation-mode/);

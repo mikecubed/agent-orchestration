@@ -46,7 +46,7 @@ Use separate roles for:
 - a **scout** model or agent that performs each discovery dimension;
 - a **coordinator** that merges dimension results into the final brief.
 
-In Claude Code, spawn each discovery dimension via the Agent tool on the built-in `Explore` agent when available, otherwise on the plugin's `flow:scout` agent — both are read-only. Launch independent dimensions together in a single message so they run concurrently. Pass each scout a scoped prompt limited to its discovery dimension. The coordinator merges results into the factual context brief. Do not allow scouts to make recommendations or judgments — they gather facts only.
+Spawn each discovery dimension on the plugin's read-only `flow:scout` agent, which both runtimes resolve by that plugin-qualified name; in Claude Code the built-in `Explore` agent is an equally good substitute, and in Copilot CLI scouts spawn as subagents, with per-role overrides set in `.copilot/models.yaml` rather than `/subagents`, which does not surface plugin agents. Launch independent dimensions concurrently — in Claude Code, together in a single message. Scouts are cheap by design — cheapest tier, low effort, short-lived — so the workflows that do enforce concurrency caps (`parallel-impl`, `pr-resolve`) exempt them, and this skill has no cap of its own. Pass each scout a scoped prompt limited to its discovery dimension. The coordinator merges results into the factual context brief. Do not allow scouts to make recommendations or judgments — they gather facts only.
 
 ### Model Selection
 

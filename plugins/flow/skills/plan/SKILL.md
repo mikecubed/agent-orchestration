@@ -47,7 +47,7 @@ Use separate roles for:
 
 All roles may receive the discovery brief as factual context — file lists, task boundaries, validation commands, and known dependencies. Do not pass one role's conclusions or assessments to another; the reviewer must form an independent judgment from the plan artifact itself.
 
-In Claude Code, run the scout on the built-in `Explore` agent (or the plugin's `flow:scout`), the planner on an agent at the planner tier from the table below, and the reviewer on the plugin's `flow:reviewer` agent (read-only tools). In Copilot CLI, spawn generic per-role agents with the models from the table below.
+Run the scout on the plugin's `flow:scout` agent, the planner on an agent at the planner tier from the table below, and the reviewer on `flow:reviewer` (read-only tools). Both runtimes resolve these plugin-qualified names; they differ only in spawn mechanics, with Claude Code using the Agent tool — where the built-in `Explore` agent is an equally good scout for pure search — and Copilot CLI spawning subagents. Copilot's `/subagents` does not surface plugin-provided role agents, so per-role overrides there go in `.copilot/models.yaml`.
 
 ### Model Selection
 

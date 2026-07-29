@@ -1,5 +1,13 @@
 # Flow Modernization Plan — Models, Subagents, and Prompt Currency
 
+> **Historical record (v3.0.1 → v3.1.0 → v3.2.0).** Decisions here are
+> preserved as written. Some have since been superseded — notably
+> `max-parallel-tracks` (T4.2 kept it at 2; v3.3.0 raised it to 3 and added
+> `max-parallel-reviews`) and the Claude Code rescue mechanics (T4.1's
+> no-mid-turn-messaging premise no longer holds). See
+> [`flow-opus5-alignment-plan.md`](./flow-opus5-alignment-plan.md) for the
+> current contracts.
+
 Tracking document for updating the `flow` plugin (v3.0.1 → v3.1.0) to current
 Claude model best practices (Opus 4.8-era guidance: latest Opus / Sonnet /
 Haiku tiers, Fable as premium opt-in) and to first-class Claude Code subagent

@@ -36,7 +36,7 @@ Before you start, identify:
 
 Use separate roles: an **implementer** that makes accepted fixes, and a **reviewer** that inspects each fix and the final integrated result.
 
-In Claude Code, spawn each role via the Agent tool using the plugin's role agents — `flow:implementer` for fixes, `flow:reviewer` for review (read-only tools — the separation is structural) — passing the implementer the exact fix scope and constraints, and the reviewer the resulting diff and the review criteria. In Copilot CLI, spawn generic per-role agents with the same packets and the models from the table below.
+Spawn each role as the plugin's named role agent — `flow:implementer` for fixes, `flow:reviewer` for review (read-only tools — the separation is structural). Both runtimes resolve these plugin-qualified names; they differ only in spawn mechanics, with Claude Code using the Agent tool and Copilot CLI spawning subagents. Copilot's `/subagents` does not surface plugin-provided role agents, so per-role overrides there go in `.copilot/models.yaml`. Pass the implementer the exact fix scope and constraints, and the reviewer the resulting diff and the review criteria.
 
 Both roles may receive the discovery brief (see Workflow Step 1) as factual context — file lists, task boundaries, validation commands, and comparison baseline. Do not pass one role's conclusions or assessments to the other; the reviewer must form an independent judgment from the diff.
 
@@ -96,16 +96,20 @@ For comments that become fixes:
 
 **This is a hard prohibition, not guidance.**
 
-The coordinator cannot reliably kill or stop a running agent. Launching a
-rescue agent while the original is still active creates two agents consuming
-quota for one fix's worth of work, doubles rate-limit pressure, and risks
-conflicting writes.
+Two agents on one fix burn quota twice for one fix's worth of work, double
+rate-limit pressure, and risk conflicting writes. Replacing an agent is a
+*stop-then-start* sequence, never an overlap.
+
+The coordinator can stop a running agent — Claude Code's `TaskStop` accepts a
+background agent by name or ID, and Copilot CLI manages subagents through
+`/tasks`. So "I could not stop it" is not a reason to run two. Stop the
+original, confirm it stopped, then start the replacement.
 
 Before any rescue action, the coordinator **must** confirm one of these:
 
 1. the original agent has returned a final result (success or failure);
-2. the original agent has timed out or crashed and the runtime has reclaimed
-   the process;
+2. the original agent has timed out, crashed, or been stopped by the
+   coordinator, and the runtime has reclaimed it;
 3. the original agent has explicitly reported that it cannot proceed.
 
 If the coordinator cannot confirm termination, **the agent is not stalled —
@@ -114,18 +118,24 @@ it is still working.** In that case:
 - do not spawn a rescue agent;
 - do not duplicate the fix attempt;
 - send a **continuation nudge** (ask for status, blockers, and the smallest
-  next step) and wait for a response before re-evaluating.
+  next step) and wait for a response before re-evaluating. In Claude Code
+  deliver it with `SendMessage` to the agent's name or ID, which resumes it
+  from its transcript with its context intact; in Copilot CLI, reach the
+  subagent through its task management (`/tasks`).
 
 A rescue agent, when eventually justified, replaces the original — it does
 not run alongside it.
 
 ### 4. Hard concurrency cap for fix batches
 
-When delegating to `/flow:parallel-impl` for
-independent fix batches (Workflow Step 3), the same `max-parallel-tracks` cap applies.
-Read the cap from `.flow/defaults.json` →
-`concurrency.max-parallel-tracks` (default: **2**). The developer may
-override the cap with an explicit instruction.
+The caps exist to bound quota burn rate — concurrent agents consume 5-hour and
+weekly usage limits in parallel. When delegating to `/flow:parallel-impl` for
+independent fix batches (Workflow Step 3), the same `max-parallel-tracks` cap
+applies. Read the cap from `.flow/defaults.json` →
+`concurrency.max-parallel-tracks` (default: **3**), and cap concurrent
+reviewers with `concurrency.max-parallel-reviews` (default: **3**) — a
+top-tier reviewer is the most expensive agent this workflow spawns. The
+developer may override either cap with an explicit instruction.
 
 Fix batches that are not delegated to the parallel-impl (e.g.,
 serial fixes handled directly by this skill) are not subject to the cap but
@@ -199,6 +209,27 @@ thread status.
 provides the human-readable rationale; the resolution updates the
 machine-readable state.
 
+### 6. SESSION.md writes at gate boundaries
+
+This skill writes `.agent/SESSION.md` at two points: **triage complete**
+(Workflow Step 2) and **each fix batch complete** (the Fix gate). Use the
+canonical field set from `docs/session-md-schema.md`; only these four fields
+differ between the two writes:
+
+| Gate | `current-phase` | `next-action` | `## Decisions` | `## Files Touched` |
+|------|-----------------|---------------|----------------|--------------------|
+| Triage complete | `triage-complete` | `begin fix batch 1` | each item's evidence verdict and action (accepted / declined / clarify-first) | files read so far |
+| Fix batch complete | `fix-batch-[N]-complete` | `begin next fix batch or run post-fix validation` | items fixed in this batch, items still pending | files changed in this batch |
+
+The rest is constant: `current-task` is the overall PR review task,
+`workspace` is the active branch or PR reference, `last-updated` is the
+current ISO-8601 datetime, `## Open Questions` holds items needing developer
+clarification, `## Blockers` holds active blockers (empty if none), and
+`## Failed Hypotheses` stays empty — it does not apply to this skill.
+
+If a write fails, log a warning and continue. A failed SESSION.md write never
+blocks triage or fix-batch completion.
+
 ## Workflow
 
 ### 1. Gather review context
@@ -245,22 +276,12 @@ Then decide the **action** — fix, decline, or clarify first — using these de
 
 Process accepted items in this default priority order: security issues, correctness issues, contract mismatches, missing or weak tests, architecture concerns, then lower-priority polish.
 
+On a large review surface, triage can be fanned out. In Claude Code this is the one place `subagent_type: "fork"` fits — the coordinator has already read the threads, and a fork inherits that context instead of re-reading it. Fan out triage only; **never fork a reviewer**, whose entire value is judging the diff independently of the coordinator's conclusions (see `docs/model-selection.md`, "Delegation hazards").
+
 ### SESSION.md write — triage complete
 
-At this gate (after all review items are triaged), write `.agent/SESSION.md`. Record:
-- `current-task`: the overall PR review task description
-- `current-phase`: "triage-complete"
-- `next-action`: "begin fix batch 1"
-- `workspace`: the active branch or PR reference
-- `last-updated`: current ISO-8601 datetime
-- `## Decisions`: triage decisions per item, including evidence verdict and
-  action (accepted, declined, clarify-first)
-- `## Files Touched`: files read so far
-- `## Open Questions`: items needing developer clarification
-- `## Blockers`: active blockers (empty if none)
-- `## Failed Hypotheses`: (empty — not applicable for this skill)
-
-If the write fails: log a warning and continue. Do not block triage completion.
+Once every review item is triaged, write `.agent/SESSION.md` using the
+triage-complete row of Core Rule 6.
 
 ### 3. Batch independent fixes when safe
 
@@ -430,33 +451,10 @@ A fix is not complete until:
 
 ### SESSION.md write — fix batch complete
 
-At this gate (per fix batch, after the fix gate passes), write `.agent/SESSION.md`. Record:
-- `current-task`: the overall PR review task description
-- `current-phase`: "fix-batch-[N]-complete" (substitute the batch number)
-- `next-action`: "begin next fix batch or run post-fix validation"
-- `workspace`: the active branch or PR reference
-- `last-updated`: current ISO-8601 datetime
-- `## Decisions`: which items were fixed in this batch, which remain pending
-- `## Files Touched`: files changed in this fix batch
-- `## Open Questions`: any open questions from the fix review
-- `## Blockers`: active blockers (empty if none)
-- `## Failed Hypotheses`: (empty — not applicable for this skill)
+After the Fix gate passes for a batch, write `.agent/SESSION.md` using the
+fix-batch-complete row of Core Rule 6.
 
-If the write fails: log a warning and continue. Do not block fix batch completion.
-
-### Review batch gate
-
-The batch is not complete until:
-
-- all relevant review items are handled;
-- repository validation passes;
-- the final readiness workflow has been run;
-- a durable review-resolution summary has been published using the template from `docs/workflow-artifact-templates.md`;
-- code changes are committed and pushed by default when files changed, unless the developer explicitly requested local-only handling or repository policy forbids publish from this workflow;
-- a brief developer-facing chat summary was provided;
-- remaining issues are explicitly reported.
-
-### Verification checklist — resolution loop complete
+### Review batch gate — resolution loop complete
 
 Before declaring the resolution loop done, confirm ALL of the following.
 
@@ -470,12 +468,14 @@ Before declaring the resolution loop done, confirm ALL of the following.
 **Post-fix gate**
 - [ ] Post-fix validation ran on the final diff and exited 0 — PASS / FAIL
 - [ ] No previously-passing tests now fail — PASS / FAIL
-- [ ] Durable resolution summary artifact has been produced — PASS / FAIL
+- [ ] The final readiness workflow (`/flow:pr-ready`) has run on the stable diff — PASS / FAIL
+- [ ] Durable resolution summary artifact has been produced using the template from `docs/workflow-artifact-templates.md` — PASS / FAIL
 - [ ] If code changed, the branch update was committed and pushed unless local-only was explicitly requested — PASS / FAIL
 - [ ] A brief developer-facing chat summary of issues and resolutions was delivered — PASS / FAIL
 
-If any item is FAIL: list the unresolved thread IDs or failing validation output.
-Do not declare the loop done.
+If any item is FAIL: list the unresolved thread IDs or failing validation
+output, report the remaining issues explicitly, and do not declare the loop
+done.
 
 ## Stop Conditions
 

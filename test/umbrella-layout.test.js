@@ -4,6 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  listAgentNames,
+  outputIncludesQualifiedSkill,
+  outputIncludesToken,
+} from '../scripts/verify-runtime.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -148,5 +153,37 @@ describe('umbrella package contents', () => {
     assert.ok(files.includes('plugins/ccc/skills/conductor/SKILL.md'));
     assert.ok(files.includes('plugins/patterns/plugin.json'));
     assert.ok(files.includes('plugins/patterns/.claude-plugin/plugin.json'));
+  });
+});
+
+describe('runtime verification name matching', () => {
+  it('does not accept a name that is merely a substring of another listed name', () => {
+    // Regression: `flow` ships skill `plan` and agent `sdd-plan`. A substring
+    // test let a listing containing only `sdd-plan` satisfy the assertion for
+    // `plan`, so the harness could pass with a skill genuinely missing.
+    const listingWithoutPlan = ['arch-review', 'sdd-plan', 'scout'].join('\n');
+
+    assert.equal(outputIncludesToken(listingWithoutPlan, 'plan'), false);
+    assert.equal(outputIncludesToken(listingWithoutPlan, 'sdd-plan'), true);
+    assert.equal(outputIncludesQualifiedSkill(listingWithoutPlan, 'flow:plan'), false);
+  });
+
+  it('matches names through the decoration runtimes add to list output', () => {
+    for (const line of ['- plan', '`plan`', '  plan,', '"plan"', '(plan)', '* plan;', '- **plan**', '**plan**']) {
+      assert.equal(outputIncludesToken(line, 'plan'), true, `expected a match in ${JSON.stringify(line)}`);
+    }
+
+    assert.equal(outputIncludesQualifiedSkill('* `flow:plan`', 'flow:plan'), true);
+  });
+
+  it('resolves agent names from frontmatter or filename stem', () => {
+    const flowAgents = listAgentNames(path.join(ROOT, 'plugins', 'flow'));
+
+    assert.ok(flowAgents.includes('implementer'), 'frontmatter-declared name');
+    assert.ok(flowAgents.includes('sdd-plan'), 'filename-stem fallback');
+    assert.ok(!flowAgents.some((name) => name.includes('.')), `no bogus stems: ${flowAgents.join(', ')}`);
+
+    const cccAgents = listAgentNames(path.join(ROOT, 'plugins', 'ccc'));
+    assert.deepEqual(cccAgents, ['ccc'], 'ccc.agent.md resolves via its frontmatter name');
   });
 });
